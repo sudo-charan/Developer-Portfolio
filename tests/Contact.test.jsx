@@ -27,13 +27,20 @@ describe('Contact form', () => {
     expect(screen.getByLabelText('Name')).toHaveValue('')
   })
   it('shows a failure and preserves input', async () => {
-    submit.mockRejectedValue(new Error('Network unavailable'))
+    submit.mockImplementationOnce(async () => {
+      throw new Error('Network unavailable')
+    })
     const user = userEvent.setup()
     render(<Contact />)
     await fillForm(user)
     await user.click(screen.getByRole('button', { name: 'Send Message' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Network unavailable')
+    expect(submit).toHaveBeenCalledTimes(1)
+    expect(screen.getByLabelText('Name')).toHaveValue('Test User')
+    expect(screen.getByLabelText('Email')).toHaveValue('test@example.com')
+    expect(screen.getByLabelText('Subject')).toHaveValue('Hello')
     expect(screen.getByLabelText('Message')).toHaveValue('Test message')
+    expect(screen.getByRole('button', { name: 'Send Message' })).toBeEnabled()
   })
   it('does not submit empty required fields', async () => {
     const user = userEvent.setup()
