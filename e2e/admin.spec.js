@@ -103,6 +103,6 @@ test('admin drafts remain private, publish once, save history and restore conten
   await expect(page.getByRole('status').filter({hasText:'Version restored'})).toBeVisible({timeout:15000})
   expect((await results.docs[0].ref.get()).data().description).toBe('Original private description')
   await page.goto('/admin/search')
-  await page.getByLabel('Search admin content').fill(name)
+  await page.getByRole('textbox',{name:'Search admin content',exact:true}).fill(name)
   await expect(page.getByRole('link',{name:new RegExp(name)})).toBeVisible()
 })
