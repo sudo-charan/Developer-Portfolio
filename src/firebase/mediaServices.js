@@ -1,15 +1,18 @@
-import { getStorage, ref, uploadBytes, getDownloadURL, list, getMetadata } from '@firebase/storage'
+import { getStorage, connectStorageEmulator, ref, uploadBytes, getDownloadURL, list, getMetadata } from '@firebase/storage'
 import { getIdTokenResult } from '@firebase/auth'
-import app, { auth } from './config'
+import app, { auth, localEmulator } from './config'
 const imageTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
 export const validateMedia = (file, kind = 'any') => {
   if (!file || !file.size || file.size > 10 * 1024 * 1024) throw new Error('Choose a file between 1 byte and 10 MB.')
   const pdf = file.type === 'application/pdf'
   if ((kind === 'image' && !imageTypes.has(file.type)) || (kind === 'pdf' && !pdf) || (!pdf && !imageTypes.has(file.type))) throw new Error('Choose a JPEG, PNG, WebP, GIF or PDF of the required type.')
 }
+let emulatorConnected = false
 async function adminStorage() {
   if (!app || !auth?.currentUser || !(await getIdTokenResult(auth.currentUser, true)).claims.admin) throw new Error('Admin authentication is required.')
-  return getStorage(app)
+  const storage = getStorage(app)
+  if (localEmulator && !emulatorConnected) { connectStorageEmulator(storage, "127.0.0.1", 9199); emulatorConnected = true }
+  return storage
 }
 export async function uploadMedia(file, kind = 'any') {
   validateMedia(file, kind)

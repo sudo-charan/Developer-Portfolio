@@ -1,3 +1,4 @@
+import { withTimeout } from '../firebase/errors'
 const entries = new Map()
 const TTL = 60_000
 const MAX_ENTRIES = 100
@@ -11,7 +12,7 @@ export function readPublicData(key, fetcher, { force = false } = {}) {
   if (existing?.pending) return existing.pending
   if (!force && existing && Date.now() - existing.at < TTL) return Promise.resolve(existing.value)
   const entry = { at: 0, value: existing?.value }
-  entry.pending = Promise.resolve().then(fetcher).then(value => {
+  entry.pending = withTimeout(Promise.resolve().then(fetcher), 15000).then(value => {
     if (entries.get(key) === entry) {
       entry.value = value
       entry.at = Date.now()

@@ -1,6 +1,6 @@
 import { initializeApp, getApps, getApp } from '@firebase/app'
-import { getAuth } from '@firebase/auth'
-import { getFirestore } from '@firebase/firestore'
+import { getAuth, connectAuthEmulator } from '@firebase/auth'
+import { getFirestore, connectFirestoreEmulator } from '@firebase/firestore'
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -22,5 +22,15 @@ try {
 
 export const auth = app ? getAuth(app) : null
 export const db = app ? getFirestore(app) : null
+
+// Isolated browser tests only; production builds can never connect to emulators.
+export const localEmulator = import.meta.env.DEV && import.meta.env.VITE_PORTFOLIO_EMULATOR === 'true'
+  && firebaseConfig.projectId === 'demo-portfolio-e2e'
+  && typeof window !== 'undefined' && ['127.0.0.1', 'localhost'].includes(window.location.hostname)
+
+if (localEmulator && auth && db) {
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+  connectFirestoreEmulator(db, '127.0.0.1', 8080)
+}
 
 export default app
