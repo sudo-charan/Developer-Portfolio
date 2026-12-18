@@ -18,7 +18,7 @@ export default memo(function Hero({ content, resumeUrl, settings }) {
   }
 
   return (
-    <section id="home" className="relative min-h-screen flex items-center justify-center">
+    <section id="home" className="relative min-h-[100svh] pt-24 pb-24 flex items-center justify-center">
       <BackgroundFX />
       <div className="cinematic-vignette" />
 
@@ -46,7 +46,7 @@ export default memo(function Hero({ content, resumeUrl, settings }) {
           animate="visible"
           custom={0.45}
           variants={entranceVariants}
-          className="text-5xl md:text-7xl lg:text-8xl font-bold mb-6 tracking-tight"
+          className="text-4xl sm:text-5xl md:text-7xl lg:text-8xl font-bold mb-6 tracking-tight"
         >
           {heroData.name || 'Charanraj M'}
         </motion.h1>
@@ -97,7 +97,7 @@ export default memo(function Hero({ content, resumeUrl, settings }) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 1.05, duration: 0.6, ease: [0.25, 0.4, 0.25, 1] }}
-          className="mt-16"
+          className="mt-8 sm:mt-16"
         >
           <div className="flex items-center justify-center gap-6 text-text-muted">
             <SocialLinks links={socialLinks} />
@@ -105,7 +105,7 @@ export default memo(function Hero({ content, resumeUrl, settings }) {
         </motion.div>
       </div>
 
-      <div className="absolute bottom-8 left-0 right-0 flex justify-center">
+      <div className="absolute bottom-3 sm:bottom-8 left-0 right-0 flex justify-center">
         <motion.a
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}

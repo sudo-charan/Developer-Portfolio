@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import { motion } from 'framer-motion'
 import { Cpu } from 'lucide-react'
+import TechnologyIcon from '../../components/TechnologyIcon'
 
 export default memo(function Skills({ skills }) {
   const grouped = skills?.reduce((acc, skill) => {
@@ -62,8 +63,9 @@ export default memo(function Skills({ skills }) {
                 {grouped[group].map((skill) => (
                   <span
                     key={skill.id}
-                    className="px-3 py-1.5 text-xs font-mono border border-dark-border text-text-secondary bg-dark-bg transition-all duration-200 hover:border-accent/50 hover:text-accent hover:bg-accent/5"
+                    className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-mono border border-dark-border text-text-secondary bg-dark-bg transition-all duration-200 hover:border-accent/50 hover:text-accent hover:bg-accent/5"
                   >
+                    <TechnologyIcon name={skill.name} />
                     {skill.name}
                   </span>
                 ))}

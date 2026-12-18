@@ -35,46 +35,58 @@ export default memo(function Layout() {
   }
 
   useEffect(() => {
-    const handleScroll = () => {
+    let frame = 0
+    const update = () => {
+      frame = 0
       setScrolled(window.scrollY > 50)
-      const sections = ['home', 'about', 'projects', 'experience', 'contact']
-      for (const id of sections) {
-        const el = document.getElementById(id)
-        if (el && el.offsetTop - 200 <= window.scrollY) {
-          setActiveSection(id)
-        }
-      }
+      if (location.pathname !== '/') return
+      const visible = navLinks.filter(link => link.href.startsWith('#'))
+        .map(link => document.getElementById(link.href.slice(1))).filter(Boolean)
+        .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+      const active = visible.filter(el => el.getBoundingClientRect().top <= 140).at(-1)
+      setActiveSection(active?.id || visible[0]?.id || 'home')
     }
-    window.addEventListener('scroll', handleScroll, { passive: true })
-    return () => window.removeEventListener('scroll', handleScroll, { passive: true })
-  }, [])
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(update) }
+    const observer = new ResizeObserver(schedule)
+    observer.observe(document.body)
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule)
+    schedule()
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener('scroll', schedule); window.removeEventListener('resize', schedule) }
+  }, [location.pathname])
 
-  const scrollTo = (href) => {
-    if (href.startsWith('/')) {
-      navigate(href)
-      setMobileOpen(false)
+  useEffect(() => {
+    if (location.pathname !== '/' || !location.hash) {
+      if (!location.hash) window.scrollTo({ top: 0, behavior: 'instant' })
       return
     }
-
-    const isHome = location.pathname === '/'
-
-    if (!isHome) {
-      navigate('/')
-      setTimeout(() => {
-        const el = document.querySelector(href)
-        if (el) {
-          el.scrollIntoView({ behavior: 'smooth' })
-        }
-      }, 100)
-      setMobileOpen(false)
-      return
+    const id = location.hash.slice(1)
+    const scroll = () => {
+      const target = document.getElementById(id)
+      if (!target) return false
+      target.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+      return true
     }
+    if (scroll()) return
+    const observer = new MutationObserver(() => { if (scroll()) observer.disconnect() })
+    observer.observe(document.getElementById('main-content'), { childList: true, subtree: true })
+    const timer = setTimeout(() => observer.disconnect(), 5000)
+    return () => { observer.disconnect(); clearTimeout(timer) }
+  }, [location.pathname, location.hash, location.key])
 
-    const el = document.querySelector(href)
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' })
-      setMobileOpen(false)
-    }
+  useEffect(() => {
+    if (!mobileOpen) return
+    const close = event => { if (event.key === 'Escape') { setMobileOpen(false); document.getElementById('mobile-menu-toggle')?.focus() } }
+    window.addEventListener('keydown', close)
+    return () => window.removeEventListener('keydown', close)
+  }, [mobileOpen])
+
+  const scrollTo = href => {
+    setMobileOpen(false)
+    if (href.startsWith('/')) navigate(href)
+    else if (location.pathname === '/' && location.hash === href) {
+      document.getElementById(href.slice(1))?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+    } else navigate('/' + href)
   }
 
   return (
@@ -96,17 +108,18 @@ export default memo(function Layout() {
               <span className="text-accent">&lt;</span>CHARANRAJ<span className="text-accent">/&gt;</span>
             </a>
 
-            <div className="hidden md:flex items-center gap-8">
+            <div className="hidden lg:flex items-center gap-5">
               {navLinks.map((link) => {
                 const isBlog = link.name === 'Blog'
                 const isActive = isBlog
                   ? location.pathname === '/blog' || location.pathname.startsWith('/blog/')
-                  : location.pathname === '/' && activeSection === link.href.replace('#', '')
+                  : (location.pathname === '/' && activeSection === link.href.replace('#', '')) || (link.name === 'Projects' && location.pathname.startsWith('/projects/'))
 
                 return (
                   <button
                     key={link.name}
                     onClick={() => scrollTo(link.href)}
+                    aria-current={isActive ? (isBlog ? "page" : "location") : undefined}
                     className={`text-sm font-medium transition-colors duration-200 relative group ${
                       isActive
                         ? 'text-accent'
@@ -124,7 +137,7 @@ export default memo(function Layout() {
               })}
             </div>
 
-            <div className="hidden md:flex items-center gap-3">
+            <div className="hidden lg:flex items-center gap-3">
               <button
                 onClick={toggleTheme}
                 className="p-2 border border-dark-border hover:border-accent hover:text-accent transition-colors"
@@ -145,7 +158,7 @@ export default memo(function Layout() {
               )}
             </div>
 
-            <div className="md:hidden flex items-center gap-2">
+            <div className="lg:hidden flex items-center gap-2">
               <button
                 onClick={toggleTheme}
                 className="p-2 border border-dark-border hover:border-accent hover:text-accent transition-colors"
@@ -156,6 +169,7 @@ export default memo(function Layout() {
               <button
                 onClick={() => setMobileOpen(!mobileOpen)}
                 className="p-2 border border-dark-border hover:border-accent hover:text-accent transition-colors"
+                id="mobile-menu-toggle"
                 aria-label="Toggle menu"
                 aria-expanded={mobileOpen}
                 aria-controls="mobile-navigation"
@@ -173,19 +187,20 @@ export default memo(function Layout() {
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
-              className="md:hidden bg-dark-surface/95 backdrop-blur-xl border-b border-dark-border"
+              className="lg:hidden bg-dark-surface/95 backdrop-blur-xl border-b border-dark-border"
             >
               <div className="px-4 py-4 space-y-2">
                 {navLinks.map((link) => {
                   const isBlog = link.name === 'Blog'
                   const isActive = isBlog
                     ? location.pathname === '/blog' || location.pathname.startsWith('/blog/')
-                    : location.pathname === '/' && activeSection === link.href.replace('#', '')
+                    : (location.pathname === '/' && activeSection === link.href.replace('#', '')) || (link.name === 'Projects' && location.pathname.startsWith('/projects/'))
 
                   return (
                     <button
                       key={link.name}
                       onClick={() => scrollTo(link.href)}
+                    aria-current={isActive ? (isBlog ? "page" : "location") : undefined}
                       className={`block w-full text-left px-4 py-3 text-sm font-medium transition-colors border-l-2 ${
                         isActive
                           ? 'text-accent bg-accent/5 border-accent'
