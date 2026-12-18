@@ -62,6 +62,11 @@ export const getProjects = async () => {
   )
 }
 
+export const getProject = async (id) => {
+  const snapshot = await getDoc(doc(requireDb(), "projects", id))
+  return snapshot.exists() ? normalizeProject(snapshot.data(), snapshot.id) : null
+}
+
 export const getSkills = async () => {
   const dbInstance = requireDb()
   const q = query(collection(dbInstance, 'skills'), orderBy('order', 'asc'))

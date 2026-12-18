@@ -20,6 +20,8 @@ export function normalizeProject(value, id = '') {
     github: asOptionalString(item.github),
     demo: asOptionalString(item.demo),
     image: asOptionalString(item.image),
+    images: Array.isArray(item.images) ? item.images.filter(url => typeof url === "string" && /^https:\/\//i.test(url)).slice(0, 12) : [],
+    caseStudy: asOptionalString(item.caseStudy),
     tags: asOptionalString(item.tags),
     status: asOptionalString(item.status),
     featured: asBoolean(item.featured),
@@ -124,5 +126,6 @@ export function normalizePortfolioContext(value) {
 export function validateContactMessage(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const fields = ['name', 'email', 'subject', 'message']
-  return fields.every((field) => typeof value[field] === 'string' && value[field].trim().length > 0)
+  const limits = { name: 100, email: 254, subject: 150, message: 5000 }
+  return fields.every(field => typeof value[field] === 'string' && value[field].trim().length > 0 && value[field].trim().length <= limits[field]) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.email.trim())
 }

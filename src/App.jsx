@@ -8,6 +8,7 @@ import { AdminCacheProvider } from './admin/context/AdminCacheProvider.jsx'
 import { UnreadCountProvider } from './admin/context/UnreadCountProvider.jsx'
 
 const Home = lazy(() => import('./pages/Home'))
+const ProjectDetail = lazy(() => import('./pages/ProjectDetail'))
 const Blog = lazy(() => import('./pages/Blog'))
 const BlogPost = lazy(() => import('./pages/BlogPost'))
 const AdminLogin = lazy(() => import('./admin/AdminLogin'))
@@ -37,6 +38,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Layout />}>
           <Route index element={<Home />} />
+          <Route path="projects/:id" element={<ProjectDetail />} />
           <Route path="blog" element={<Blog />} />
           <Route path="blog/:id" element={<BlogPost />} />
         </Route>

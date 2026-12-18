@@ -90,7 +90,7 @@ function homeBody(settings, projects) {
   const title = hero.title || 'Full-Stack Developer · Cybersecurity Enthusiast · ISE Student'
   const description = hero.description || 'Building practical software, exploring AI and cybersecurity, and continuously learning new technologies.'
   const cards = projects.slice(0, 6).map((project) => (
-    `<article><h2>${escapeHtml(project.name || 'Project')}</h2><p>${escapeHtml(project.description || '')}</p></article>`
+    `<article><h2><a href="/projects/${encodeURIComponent(project.id)}">${escapeHtml(project.name || 'Project')}</a></h2><p>${escapeHtml(project.description || '')}</p></article>`
   )).join('')
   return `<section aria-labelledby="portfolio-title"><p>Portfolio</p><h1 id="portfolio-title">${escapeHtml(name)}</h1><h2>${escapeHtml(title)}</h2><p>${escapeHtml(description)}</p></section><section aria-labelledby="projects-title"><h2 id="projects-title">Selected projects</h2>${cards}</section>`
 }
@@ -140,6 +140,14 @@ async function main() {
       path: '/blog',
       body: blogBody(posts),
     },
+    ...projects.filter(project => project.id && ![".", ".."].includes(project.id)).map(project => ({
+      file: join("projects", project.id, "index.html"),
+      title: (project.name || "Project") + " | Charanraj M",
+      description: plainText(project.description).slice(0, 160),
+      path: "/projects/" + encodeURIComponent(project.id),
+      image: project.image,
+      body: `<article><h1>${escapeHtml(project.name)}</h1><p>${escapeHtml(project.description)}</p><p>${escapeHtml(plainText(project.caseStudy || ""))}</p></article>`,
+    })),
     ...posts.map((post) => ({
       file: join('blog', post.id, 'index.html'),
       title: `${post.title} | Charanraj M`,

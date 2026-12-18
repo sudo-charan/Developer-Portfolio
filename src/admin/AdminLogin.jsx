@@ -76,8 +76,10 @@ export default function AdminLogin() {
             </div>
           )}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-widest text-text-muted mb-2">Email</label>
+            <label htmlFor="admin-email" className="block text-xs font-semibold uppercase tracking-widest text-text-muted mb-2">Email</label>
             <input
+              id="admin-email"
+              autoComplete="username"
               type="email"
               required
               value={email}
@@ -87,8 +89,10 @@ export default function AdminLogin() {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-widest text-text-muted mb-2">Password</label>
+            <label htmlFor="admin-password" className="block text-xs font-semibold uppercase tracking-widest text-text-muted mb-2">Password</label>
             <input
+              id="admin-password"
+              autoComplete="current-password"
               type="password"
               required
               value={password}
