@@ -1,12 +1,16 @@
 import { memo } from 'react'
 import { motion } from 'framer-motion'
-import { Clock } from 'lucide-react'
+import { Clock, CheckCircle2 } from 'lucide-react'
 import { formatFirestoreDate } from '../../utils/format'
 
-export default memo(function CurrentWork({ currentWork = [], loading = false }) {
+export default memo(function CurrentWork({ currentWork }) {
   return (
-    <section id="current-work" className="portfolio-section">
-      <div className="portfolio-container">
+    <section className="py-16 px-4 relative" style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 400px' }}>
+      <div className="absolute inset-0 opacity-[0.03]" style={{
+        backgroundImage: `linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px)`,
+        backgroundSize: '40px 40px'
+      }} />
+      <div className="max-w-5xl mx-auto relative">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -20,8 +24,7 @@ export default memo(function CurrentWork({ currentWork = [], loading = false }) 
           </p>
         </motion.div>
 
-        {loading && !currentWork.length ? <div className="portfolio-skeleton" role="status" aria-label="Loading current work" /> : !currentWork.length ? <p className="portfolio-empty">No current work updates yet.</p> : null}
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="space-y-4">
           {(currentWork || []).map((item, index) => (
             <motion.div
               key={item.id}
@@ -29,18 +32,28 @@ export default memo(function CurrentWork({ currentWork = [], loading = false }) 
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: index * 0.1 }}
-              className="portfolio-card p-5 sm:p-7"
+              className="border border-dark-border bg-dark-surface p-6 lg:p-8 hover:border-accent/30 transition-all duration-300 hover:-translate-y-0.5"
             >
               <div className="flex items-start gap-4">
-                <div className="portfolio-icon">
+                <div className="p-3 border border-dark-border bg-dark-bg flex-shrink-0">
                   <Clock className="text-accent" size={24} />
                 </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-3 mb-2">
+                <div className="flex-1">
+                  <div className="flex items-center gap-3 mb-2">
                     <h3 className="text-lg font-bold">{item.title}</h3>
-                    {item.status && <span className="portfolio-chip">{item.status === 'in-progress' ? 'In progress' : item.status}</span>}
+                      <span className={`flex items-center gap-1 px-2 py-1 text-xs font-medium border ${
+                        item.status === 'in-progress'
+                          ? 'border-accent-3/30 text-accent-3'
+                          : 'border-accent/30 text-accent'
+                      }`}>
+                        {item.status === 'in-progress' ? (
+                          <span className="w-3 h-3 border-2 border-accent-3 border-t-transparent rounded-full animate-spin" />
+                        ) : (
+                          <><CheckCircle2 size={12} /> {item.status || 'Active'}</>
+                        )}
+                      </span>
                   </div>
-                  <p className="text-text-secondary text-sm leading-7 mb-3 whitespace-pre-line">
+                  <p className="text-text-secondary text-sm leading-relaxed mb-3">
                     {item.description}
                   </p>
                   {item.updatedAt && (

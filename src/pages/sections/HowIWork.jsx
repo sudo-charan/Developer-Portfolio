@@ -26,8 +26,8 @@ const steps = [
 
 export default memo(function HowIWork() {
   return (
-    <section id="how-i-work" className="portfolio-section">
-      <div className="portfolio-container">
+    <section id="how-i-work" className="py-24 px-4">
+      <div className="max-w-5xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -41,7 +41,7 @@ export default memo(function HowIWork() {
           </p>
         </motion.div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid md:grid-cols-2 gap-px bg-dark-border">
           {steps.map((step, index) => (
             <motion.div
               key={step.num}
@@ -49,10 +49,10 @@ export default memo(function HowIWork() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: index * 0.1 }}
-              className="portfolio-card group p-6"
+              className="group bg-dark-surface p-8 lg:p-10 hover:bg-dark-elevated transition-all duration-300"
             >
               <div className="flex items-center gap-4 mb-4">
-                <span className="portfolio-icon font-mono text-sm font-bold">{step.num}</span>
+                <span className="text-accent font-mono text-sm font-bold tracking-widest">{step.num}</span>
                 <div className="h-px flex-1 bg-dark-border group-hover:bg-accent/30 transition-colors" />
               </div>
               <h3 className="text-xl font-bold mb-3 group-hover:text-accent transition-colors">{step.title}</h3>

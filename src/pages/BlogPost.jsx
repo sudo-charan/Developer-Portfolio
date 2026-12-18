@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { ArrowLeft, Calendar, Clock } from 'lucide-react'
@@ -7,12 +6,6 @@ import { formatFirestoreDate } from '../utils/format'
 import BlogPostSkeleton from '../components/blog/BlogPostSkeleton'
 import MarkdownRenderer from '../components/blog/MarkdownRenderer'
 import usePageMetadata, { SITE_ORIGIN, toIsoDate } from '../hooks/usePageMetadata'
-
-function ArticleCover({ src, title }) {
-  const [failed, setFailed] = useState(false)
-  if (!src || failed) return null
-  return <img src={src} alt={title} decoding="async" onError={() => setFailed(true)} className="portfolio-media w-full aspect-video object-cover mb-8" />
-}
 
 export default function BlogPost() {
   const { id } = useParams()
@@ -49,7 +42,7 @@ export default function BlogPost() {
 
   if (error || !post || post.status !== 'published') {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-dark-bg px-5 text-center">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-dark-bg">
         <h1 className="text-2xl font-bold mb-4">Post not found</h1>
         <p className="text-text-muted mb-4 text-sm">This post may have been removed or is no longer available.</p>
         <Link to="/blog" className="text-accent hover:underline">← Back to blog</Link>
@@ -58,8 +51,8 @@ export default function BlogPost() {
   }
 
   return (
-    <div className="min-h-screen bg-dark-bg pt-32 pb-20">
-      <div className="max-w-[820px] mx-auto px-5 sm:px-8">
+    <div className="min-h-screen bg-dark-bg pt-24 pb-16">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
         <Link to="/blog" className="inline-flex items-center gap-2 text-text-muted hover:text-accent transition-colors mb-8">
           <ArrowLeft size={16} />
           Back to blog
@@ -69,11 +62,19 @@ export default function BlogPost() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
         >
-          <ArticleCover key={post.coverImage || id} src={post.coverImage} title={post.title} />
+          {post.coverImage && (
+            <img
+              src={post.coverImage}
+              alt={post.title}
+              loading="lazy"
+              decoding="async"
+              className="w-full h-64 md:h-96 object-cover border border-dark-border mb-8"
+            />
+          )}
 
-          <div className="flex flex-wrap items-center gap-4 mb-6">
+          <div className="flex items-center gap-4 mb-6">
             {post.category && (
-              <span className="portfolio-chip">
+              <span className="px-3 py-1 text-xs font-medium border border-accent/30 text-accent">
                 {post.category}
               </span>
             )}
@@ -89,9 +90,9 @@ export default function BlogPost() {
             )}
           </div>
 
-          <h1 className="portfolio-blog-heading mb-8 text-text-primary">{post.title}</h1>
+          <h1 className="text-3xl md:text-5xl font-extrabold mb-8 leading-tight tracking-tight text-text-primary font-mono">{post.title}</h1>
 
-          <div className="mt-8 border-t border-dark-border pt-8">
+          <div className="mt-8">
             <MarkdownRenderer content={post.content} />
           </div>
         </motion.article>
