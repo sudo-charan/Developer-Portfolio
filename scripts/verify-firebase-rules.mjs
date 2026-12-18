@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { readFile } from 'node:fs/promises'
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing'
-import { doc, setDoc, getDoc, serverTimestamp } from '@firebase/firestore'
+import { doc, setDoc, getDoc, serverTimestamp, deleteDoc } from '@firebase/firestore'
 import { ref, uploadBytes, getBytes, deleteObject } from '@firebase/storage'
 
 const projectId = 'demo-portfolio-e2e'
@@ -27,6 +27,16 @@ try {
   await assertFails(setDoc(doc(user.firestore(),'settings','general'),{sections:[]}))
   await assertSucceeds(setDoc(doc(admin.firestore(),'blogPosts','draft-only'),{title:'Draft',content:'Private draft',status:'draft'}))
   await assertFails(getDoc(doc(anonymous.firestore(),'blogPosts','draft-only')))
+  const draft={collection:'projects',entityId:'',payload:{name:'Private project'},label:'Private project',base:'',updatedAt:serverTimestamp(),actor:'admin'}
+  await assertSucceeds(setDoc(doc(admin.firestore(),'adminDrafts','rule-draft'),draft))
+  await assertFails(getDoc(doc(anonymous.firestore(),'adminDrafts','rule-draft')))
+  await assertFails(getDoc(doc(user.firestore(),'adminDrafts','rule-draft')))
+  await assertFails(setDoc(doc(user.firestore(),'adminDrafts','rule-draft'),draft))
+  const revision={collection:'projects',entityId:'rule-project',snapshot:{name:'Previous'},label:'Previous',action:'updated',actor:'admin',createdAt:serverTimestamp()}
+  await assertSucceeds(setDoc(doc(admin.firestore(),'adminVersions','rule-version'),revision))
+  await assertFails(getDoc(doc(anonymous.firestore(),'adminVersions','rule-version')))
+  await assertFails(deleteDoc(doc(admin.firestore(),'adminVersions','rule-version')))
+  await assertFails(setDoc(doc(admin.firestore(),'adminVersions','rule-version'),revision))
   const file='portfolioMedia/test-resume.pdf'
   const bytes=new Uint8Array([37,80,68,70,45])
   await assertFails(uploadBytes(ref(anonymous.storage(),file),bytes,{contentType:'application/pdf'}))

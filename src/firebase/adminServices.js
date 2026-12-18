@@ -2,6 +2,7 @@ import {
   collection,
   doc,
   writeBatch,
+  runTransaction,
   getDocs,
   query,
   orderBy,
@@ -15,6 +16,8 @@ import { db, auth } from './config'
 import { withTimeout, getUserFriendlyFirebaseError } from './errors'
 import { requireDb } from './services'
 import { invalidatePublicCache } from '../hooks/publicCache'
+import { recordContentVersion } from './adminWorkspace'
+import { CONTENT_ROUTES } from '../domain/adminWorkspace'
 
 /**
  * Ensures the current user has a valid Firebase ID token with the `admin`
@@ -44,17 +47,25 @@ async function withTimeoutAndDb(operation) {
 
 async function commitAuditedMutation({ action, collectionName, entityId, label, mutate }) {
   return withTimeoutAndDb(async () => {
-    const batch = writeBatch(db)
-    mutate(batch)
-    batch.set(doc(collection(db, 'adminActivity')), {
-      action,
-      collection: collectionName,
-      entityId,
+    const trackVersion = Object.hasOwn(CONTENT_ROUTES,collectionName) && !['created','reordered'].includes(action)
+    const audit = batch => batch.set(doc(collection(db, 'adminActivity')), {
+      action, collection: collectionName, entityId,
       label: String(label || entityId).slice(0, 120),
-      actor: auth.currentUser.email || 'admin',
-      createdAt: serverTimestamp(),
+      actor: auth.currentUser.email || 'admin', createdAt: serverTimestamp(),
     })
-    await batch.commit()
+    if (trackVersion) {
+      await runTransaction(db, async transaction => {
+        const previous = await transaction.get(doc(db,collectionName,entityId))
+        recordContentVersion(transaction,collectionName,entityId,previous,action)
+        mutate(transaction)
+        audit(transaction)
+      })
+    } else {
+      const batch = writeBatch(db)
+      mutate(batch)
+      audit(batch)
+      await batch.commit()
+    }
     invalidatePublicCache()
   })
 }
@@ -652,4 +663,8 @@ export const reorderItems = async (collectionName, orderPairs) => {
     console.error('reorderItems failed:', err)
     throw new Error(getUserFriendlyFirebaseError(err))
   }
+}
+
+export async function recordAdminSignIn() {
+  await commitAuditedMutation({action:'signed_in',collectionName:'adminSession',entityId:auth.currentUser.uid,label:'Admin signed in',mutate:() => {}})
 }

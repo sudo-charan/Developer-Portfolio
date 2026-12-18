@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { getProjects, getSettings } from '../../firebase/services'
-export default function LinkHealth() {
+export default function LinkHealth({ onResult }) {
   const [checks, setChecks] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -22,6 +22,7 @@ export default function LinkHealth() {
         })))
       }
       setChecks(results)
+      onResult?.(results)
     } catch (err) { setError(err.message || 'Link check failed.') }
     finally { setBusy(false) }
   }

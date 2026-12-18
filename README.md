@@ -206,3 +206,40 @@ It starts Auth, Firestore and Storage emulators for the fictitious project
 admin sign-in, project preview/create, project details and contact submission on desktop/mobile.
 The Vite emulator flag is restricted to development, localhost and the demo project; production
 builds cannot use it. No production credentials or data are involved.
+
+### Admin workspace v2
+
+The admin workspace adds:
+- Private content drafts for the six generic CRUD collections; blog drafts continue
+  to use the existing blog workflow. Draft payloads and historical snapshots are
+  stored in admin-only Firestore collections. Publication and draft removal are
+  atomic; draft edits detect intervening changes to an existing record.
+- Content history saves the previous document on ordinary audited content
+  updates/deletes, and restoring a revision creates another pre-restore snapshot.
+  It begins with new edits after deployment. Bulk reorder, backup restores and
+  legacy scheduler writes do not create per-document versions.
+- A new project draft can be scheduled through the draft list. Deploy the
+  separate `publishScheduledProjectDrafts` function to enable background
+  publication; it uses an allowlisted project schema and a transaction. Billing
+  and Cloud Scheduler are required, just as for the existing blog scheduler.
+  Existing project draft edits and other collections are manually published.
+- Search loads up to 200 records per collection for the current admin page and
+  does not persist a local search index. Media organization changes display
+  metadata, not Storage paths; scans search content, drafts and historical
+  snapshots and report possible references without deleting media.
+- Notifications are in-app: unread messages, live checks and on-demand link
+  review. Account security shows the current Firebase session and best-effort
+  records from successful admin logins; global session revocation is not included.
+- Dashboard contact trends derive from actual Firestore messages. Visitor and
+  project analytics still depend on Vercel; the dashboard optionally imports a
+  manually prepared aggregate JSON report (shown only on that page).
+- Draft text is private, but uploaded asset URLs use the existing public-readable
+  portfolio media bucket; don't upload confidential material to it. History,
+  drafts and other private workspace data are excluded from the public data
+  backup; keep separate secure backups if needed.
+
+Deploy updated Firestore rules before deploying the admin UI.
+If using scheduled projects, deploy the new function with
+`firebase deploy --only functions:publishScheduledProjectDrafts`. Deploy the
+existing blog scheduler separately if needed. The new scheduler has no composite
+index requirement. Review production billing and permissions first.

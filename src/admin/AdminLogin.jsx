@@ -5,6 +5,7 @@ import { Lock, AlertCircle } from 'lucide-react'
 import { signInWithEmailAndPassword, getIdTokenResult } from '@firebase/auth'
 import { auth } from '../firebase/config'
 import { useAdminSession } from './hooks/useAdminSession'
+import { recordAdminSignIn } from '../firebase/adminServices'
 import FullPageLoader from '../components/FullPageLoader'
 
 export default function AdminLogin() {
@@ -39,6 +40,7 @@ export default function AdminLogin() {
       const userCredential = await signInWithEmailAndPassword(auth, email, password)
       const tokenResult = await getIdTokenResult(userCredential.user, true)
       if (tokenResult.claims.admin === true) {
+        void recordAdminSignIn().catch(() => { /* A logging failure must not block a valid login. */ })
         navigate('/admin', { replace: true })
       } else {
         setError('Invalid credentials')

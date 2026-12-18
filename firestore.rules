@@ -396,6 +396,37 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Private editing workspace: never expose unpublished content or history.
+    match /adminDrafts/{document} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['collection','entityId','payload','label','base','updatedAt','actor','scheduledAt','scheduleError'])
+        && request.resource.data.keys().hasAll(['collection','entityId','payload','label','base','updatedAt','actor'])
+        && request.resource.data.collection in ['projects','skills','experience','education','certificates','currentWork']
+        && request.resource.data.entityId is string && request.resource.data.entityId.size() <= 500
+        && request.resource.data.payload is map
+        && request.resource.data.label is string && request.resource.data.label.size() <= 120
+        && request.resource.data.base is string && request.resource.data.base.size() <= 64
+        && request.resource.data.actor is string
+        && request.resource.data.updatedAt == request.time
+        && (!('scheduleError' in request.resource.data) || request.resource.data.scheduleError is string)
+        && (!('scheduledAt' in request.resource.data) || (request.resource.data.collection == 'projects'
+          && request.resource.data.entityId == '' && request.resource.data.scheduledAt is timestamp
+          && request.resource.data.scheduledAt > request.time));
+    }
+    match /adminVersions/{document} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['collection','entityId','snapshot','label','action','actor','createdAt'])
+        && request.resource.data.keys().hasAll(['collection','entityId','snapshot','label','action','actor','createdAt'])
+        && request.resource.data.collection in ['projects','skills','experience','education','certificates','currentWork','blogPosts','settings','siteContent']
+        && request.resource.data.entityId is string && request.resource.data.entityId.size() <= 500
+        && request.resource.data.snapshot is map && request.resource.data.label is string
+        && request.resource.data.action is string && request.resource.data.actor is string
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
     // Default deny
     match /{document=**} {
       allow read: if false;

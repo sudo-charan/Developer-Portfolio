@@ -1,3 +1,5 @@
+import { useSearchParams } from 'react-router-dom'
+import { getAdminDraft, saveAdminDraft, publishAdminDraft } from '../../firebase/adminWorkspace'
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Plus, Edit2, Trash2, X, GripVertical } from 'lucide-react'
@@ -9,7 +11,7 @@ import ReorderModal from './ReorderModal'
 
 const CACHE_TTL = 60 * 1000
 
-export default function GenericCRUD({ title, fields, fetcher, adder, updater, remover, cacheKey, titleField, subtitleField, renderItem, reorderer, groupBy, preview = false }) {
+export default function GenericCRUD({ title, fields, fetcher, adder, updater, remover, cacheKey, titleField, subtitleField, renderItem, reorderer, groupBy, preview = false, collectionName }) {
   const { get, set: setItem, clear: clearCache } = useAdminCache()
   const [items, setItems] = useState(() => {
     if (cacheKey) {
@@ -27,6 +29,11 @@ export default function GenericCRUD({ title, fields, fetcher, adder, updater, re
     }
     return true
   })
+  const [params, setParams] = useSearchParams()
+  const requestedDraft = params.get('draft')
+  const requestedItem = params.get('item')
+  const [activeDraft,setActiveDraft] = useState(null)
+  const [notice,setNotice] = useState('')
   const [editing, setEditing] = useState(null)
   const [formData, setFormData] = useState({})
   const [showForm, setShowForm] = useState(false)
@@ -109,25 +116,65 @@ export default function GenericCRUD({ title, fields, fetcher, adder, updater, re
     }
   }, [loadItems])
 
+  useEffect(() => {
+    if (!requestedDraft || !collectionName) return
+    let active = true
+    getAdminDraft(requestedDraft).then(draft => {
+      if (!active) return
+      if (draft.collection !== collectionName || draft.scheduledAt) throw new Error('Draft is unavailable for editing.')
+      setActiveDraft(draft.id)
+      setEditing(draft.entityId || null)
+      setFormData(draft.payload)
+      setShowForm(true)
+      setNotice('Editing a private draft. Existing public content is unchanged.')
+      setParams({}, {replace:true})
+    }).catch(err => { if (active) setError(err.message) })
+    return () => { active = false }
+  }, [requestedDraft,collectionName,setParams])
+
+  useEffect(() => {
+    if (!requestedItem || loading || requestedDraft) return
+    const item = items.find(entry => entry.id === requestedItem)
+    const timer = setTimeout(() => {
+      if (item) {
+        setEditing(item.id)
+        setFormData(Object.fromEntries(fields.map(field => [field.name,item[field.name]])))
+        setShowForm(true)
+      } else setError('Item not found.')
+      setParams({}, {replace:true})
+    },0)
+    return () => clearTimeout(timer)
+  }, [requestedItem,requestedDraft,loading,items,fields,setParams])
+
+  const formPayload = () => Object.fromEntries(fields.flatMap(field => field.type === 'checkbox' ? [[field.name,!!formData[field.name]]] : formData[field.name] !== undefined ? [[field.name,formData[field.name]]] : []))
+
+  const handleSaveDraft = async () => {
+    if (saving || uploading) return
+    setSaving(true); setError(''); setNotice('')
+    try {
+      const id = await saveAdminDraft(collectionName,editing,formPayload(),activeDraft)
+      setActiveDraft(id)
+      setNotice('Private draft saved. Find it in Content Drafts. Nothing was published.')
+    } catch (err) { setError(err.message || 'Draft could not be saved.') }
+    finally { setSaving(false) }
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (uploading) return
     setError('')
     setSaving(true)
     try {
-      const payload = {}
-      fields.forEach((field) => {
-        if (field.type === 'checkbox') {
-          payload[field.name] = !!formData[field.name]
-        } else if (formData[field.name] !== undefined) {
-          payload[field.name] = formData[field.name]
-        }
-      })
-      if (editing) {
+      const payload = formPayload()
+      if (activeDraft) {
+        await publishAdminDraft(activeDraft,payload,collectionName)
+      } else if (editing) {
         await updater(editing, payload)
       } else {
         await adder(payload)
       }
+      setActiveDraft(null)
+      setNotice('Content published successfully.')
       if (cacheKey) clearCache(cacheKey)
       setShowForm(false)
       setPreviewOpen(false)
@@ -149,6 +196,8 @@ export default function GenericCRUD({ title, fields, fetcher, adder, updater, re
   }
 
   const handleEdit = (item) => {
+    setActiveDraft(null)
+    setNotice('')
     setEditing(item.id)
     const next = {}
     fields.forEach((field) => {
@@ -183,6 +232,8 @@ export default function GenericCRUD({ title, fields, fetcher, adder, updater, re
   }
 
   const resetForm = () => {
+    setActiveDraft(null)
+    setNotice('')
     setEditing(null)
     setFormData({})
     setShowForm(false)
@@ -251,6 +302,7 @@ export default function GenericCRUD({ title, fields, fetcher, adder, updater, re
         </div>
       )}
 
+      {notice && <p role="status" className="mb-4 text-sm text-accent">{notice}</p>}
       {error && (
         <div role="alert" className="mb-6 p-3 border border-accent-2/30 bg-accent-2/5 text-accent-2 text-sm">
           {error}
@@ -339,9 +391,10 @@ export default function GenericCRUD({ title, fields, fetcher, adder, updater, re
               ))}
               {preview && <button type="button" onClick={() => setPreviewOpen(value => !value)} className="btn-secondary">{previewOpen ? "Close preview" : "Preview before publishing"}</button>}
               {previewOpen && <article className="border border-dark-border p-5"><h2 className="section-title">{formData.name}</h2><p className="text-text-secondary">{formData.description}</p>{formData.caseStudy && <MarkdownRenderer content={formData.caseStudy}/>}</article>}
-              <div className="flex gap-3">
+              <div className="flex flex-wrap gap-3">
+                {collectionName && <button type="button" className="btn-secondary" disabled={saving || uploading} onClick={handleSaveDraft}>Save private draft</button>}
                 <button type="submit" className="btn-primary" disabled={saving || uploading}>
-                  {saving ? 'Saving...' : editing ? 'Update' : 'Create'}
+                  {saving ? 'Saving...' : activeDraft ? 'Publish draft' : editing ? 'Update' : 'Create'}
                 </button>
                 <button type="button" onClick={resetForm} className="btn-secondary" disabled={saving}>
                   Cancel

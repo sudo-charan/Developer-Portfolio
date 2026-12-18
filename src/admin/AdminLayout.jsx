@@ -1,13 +1,14 @@
-import { useState } from 'react'
-import { Navigate, Outlet, NavLink } from 'react-router-dom'
+import { useState, useEffect } from 'react'
+import { Navigate, Outlet, NavLink, Link, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, FolderOpen, Code, Briefcase, GraduationCap,
   Award, Clock, FileText, MessageSquare, Settings, LogOut,
-  Menu, X, Sun, Moon
+  Menu, X, Sun, Moon, Search, History, Bell, ShieldCheck, FilePen
 } from 'lucide-react'
 import FullPageLoader from '../components/FullPageLoader'
 import { useAdminSession } from './hooks/useAdminSession'
 import { useAdminCache } from './hooks/useAdminCache'
+import { useUnreadMessageCount } from './hooks/useUnreadMessageCount'
 import { useTheme } from '../hooks/useTheme'
 
 const navItems = [
@@ -22,6 +23,10 @@ const navItems = [
   { path: 'messages', label: 'Messages', icon: MessageSquare },
   { path: 'media', label: 'Media Library', icon: FolderOpen },
   { path: 'backup', label: 'Content Backup', icon: FileText },
+  { path: 'drafts', label: 'Content Drafts', icon: FilePen },
+  { path: 'history', label: 'Content History', icon: History },
+  { path: 'notifications', label: 'Notifications', icon: Bell },
+  { path: 'security', label: 'Account Security', icon: ShieldCheck },
   { path: 'settings', label: 'Settings', icon: Settings },
 ]
 
@@ -30,6 +35,18 @@ export default function AdminLayout() {
   const { clear } = useAdminCache()
   const { theme, toggleTheme } = useTheme()
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const unread = useUnreadMessageCount()
+  const navigate = useNavigate()
+  useEffect(() => {
+    const openSearch = event => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        navigate('/admin/search')
+      }
+    }
+    document.addEventListener('keydown',openSearch)
+    return () => document.removeEventListener('keydown',openSearch)
+  },[navigate])
 
   const handleLogout = async () => {
     clear()
@@ -91,7 +108,9 @@ export default function AdminLayout() {
             <button onClick={() => setSidebarOpen(true)} className="lg:hidden text-text-muted" aria-label="Toggle sidebar">
               <Menu size={24} />
             </button>
-            <div className="flex items-center gap-3 ml-auto">
+            <div className="flex items-center gap-2 sm:gap-3 ml-auto">
+              <Link to="/admin/search" className="p-2 border border-dark-border hover:border-accent" aria-label="Search admin content (Ctrl K)"><Search size={16}/></Link>
+              <Link to="/admin/notifications" className="relative p-2 border border-dark-border hover:border-accent" aria-label={unread ? unread+" unread messages; notifications" : "Notifications"}><Bell size={16}/>{unread > 0 && <span className="absolute -top-1 -right-1 bg-accent-2 text-dark-bg rounded-full min-w-4 h-4 text-[10px] font-bold text-center">{unread > 9 ? "9+" : unread}</span>}</Link>
               <button
                 onClick={toggleTheme}
                 className="p-2 border border-dark-border hover:border-accent hover:text-accent transition-colors"
@@ -99,7 +118,7 @@ export default function AdminLayout() {
               >
                 {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
               </button>
-              <div className="text-xs text-text-muted font-mono">
+              <div className="hidden md:block text-xs text-text-muted font-mono">
                 SESSION: {user?.email || 'unknown'}
               </div>
             </div>

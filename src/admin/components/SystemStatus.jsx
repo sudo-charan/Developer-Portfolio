@@ -33,7 +33,7 @@ async function checkStorage() {
   }
 }
 
-export default function SystemStatus() {
+export default function SystemStatus({ onResult }) {
   const [status, setStatus] = useState({
     firebase: { status: 'loading', value: 'CHECKING' },
     firestore: { status: 'loading', value: 'CHECKING' },
@@ -47,19 +47,21 @@ export default function SystemStatus() {
   const runChecks = useCallback(async () => {
     if (!isMountedRef.current) return
     const firebaseStatus = db ? { status: 'online', value: 'INITIALIZED' } : { status: 'error', value: 'NOT INITIALIZED' }
-    const authStatus = auth ? { status: 'online', value: 'ACTIVE' } : { status: 'error', value: 'NOT INITIALIZED' }
+    const authStatus = auth?.currentUser ? { status: 'online', value: 'SIGNED IN' } : { status: 'error', value: 'NO ACTIVE SESSION' }
     const [firestoreStatus, storageStatus] = await Promise.all([checkFirestore(), checkStorage()])
 
     if (isMountedRef.current) {
-      setStatus({
+      const result = {
         firebase: firebaseStatus,
         firestore: firestoreStatus,
         auth: authStatus,
         storage: storageStatus,
         website: { status: 'online', value: 'ONLINE' },
-      })
+      }
+      setStatus(result)
+      onResult?.(result)
     }
-  }, [])
+  }, [onResult])
 
   useEffect(() => {
     isMountedRef.current = true

@@ -42,6 +42,7 @@ const renderEducationItem = (item) => {
 export default function EducationPage() {
   return (
     <GenericCRUD
+      collectionName="education"
       title="Education"
       fields={fields}
       fetcher={getEducation}

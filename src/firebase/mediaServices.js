@@ -1,4 +1,4 @@
-import { getStorage, connectStorageEmulator, ref, uploadBytes, getDownloadURL, list, getMetadata } from '@firebase/storage'
+import { getStorage, connectStorageEmulator, ref, uploadBytes, getDownloadURL, list, getMetadata, updateMetadata } from '@firebase/storage'
 import { getIdTokenResult } from '@firebase/auth'
 import app, { auth, localEmulator } from './config'
 const imageTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
@@ -47,11 +47,19 @@ export async function listMedia(pageToken) {
   const result = await list(ref(storage, 'portfolioMedia'), { maxResults: 40, ...(pageToken ? { pageToken } : {}) })
   const items = await Promise.all(result.items.map(async item => {
     const [url, metadata] = await Promise.all([getDownloadURL(item), getMetadata(item)])
-    return { url, path: item.fullPath, name: item.name.replace(/^[0-9a-f-]{36}-/, ''), type: metadata.contentType, size: metadata.size }
+    return { url, path: item.fullPath, name: item.name.replace(/^[0-9a-f-]{36}-/, ''), label: metadata.customMetadata?.label || '', category: metadata.customMetadata?.category || '', type: metadata.contentType, size: metadata.size }
   }))
   return { items, next: result.nextPageToken }
 }
 export async function checkMediaStorage() {
   const storage = await adminStorage()
   await list(ref(storage, 'portfolioMedia'), { maxResults: 1 })
+}
+
+export async function organizeMedia(path, label, category) {
+  if (typeof path !== 'string' || !/^portfolioMedia\/[^/]+$/.test(path)) throw new Error('Invalid media path.')
+  const storage = await adminStorage()
+  const target = ref(storage,path)
+  const metadata = await getMetadata(target)
+  await updateMetadata(target,{customMetadata:{...metadata.customMetadata,label:String(label).trim().slice(0,120),category:String(category).trim().slice(0,60)}})
 }

@@ -14,6 +14,7 @@ const fields = [
 export default function CertificatesPage() {
   return (
     <GenericCRUD
+      collectionName="certificates"
       title="Certificates"
       fields={fields}
       fetcher={getCertificates}

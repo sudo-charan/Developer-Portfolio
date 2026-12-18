@@ -18,6 +18,7 @@ const fields = [
 export default function ProjectsPage() {
   return (
     <GenericCRUD
+      collectionName="projects"
       title="Projects"
       preview
       fields={fields}
