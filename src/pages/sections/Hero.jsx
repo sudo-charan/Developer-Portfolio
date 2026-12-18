@@ -1,7 +1,9 @@
+import { trackPortfolioEvent } from '../../services/portfolioAnalytics'
 import { memo } from 'react'
 import { motion } from 'framer-motion'
 import { Download } from 'lucide-react'
 import BackgroundFX from '../../components/BackgroundFX'
+import { sectionVisible } from '../../domain/sections'
 import SocialLinks from '../../components/SocialLinks'
 
 export default memo(function Hero({ content, resumeUrl, settings }) {
@@ -79,18 +81,18 @@ export default memo(function Hero({ content, resumeUrl, settings }) {
           variants={entranceVariants}
           className="flex flex-col sm:flex-row items-center justify-center gap-4"
         >
-          <a href="#projects" className="btn-primary">
+          {sectionVisible(settings?.sections, "projects") && <a href="#projects" className="btn-primary">
             View My Work
-          </a>
+          </a>}
           {resumeUrl && (
-            <a href={resumeUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary flex items-center gap-2">
+            <a href={resumeUrl} onClick={() => trackPortfolioEvent("resume_click")} target="_blank" rel="noopener noreferrer" className="btn-secondary flex items-center gap-2">
               <Download size={18} />
               Download Resume
             </a>
           )}
-          <a href="#contact" className="btn-secondary">
+          {sectionVisible(settings?.sections, "contact") && <a href="#contact" className="btn-secondary">
             Get In Touch
-          </a>
+          </a>}
         </motion.div>
 
         <motion.div
@@ -105,7 +107,7 @@ export default memo(function Hero({ content, resumeUrl, settings }) {
         </motion.div>
       </div>
 
-      <div className="absolute bottom-3 sm:bottom-8 left-0 right-0 flex justify-center">
+      {sectionVisible(settings?.sections, "how-i-work") && <div className="absolute bottom-3 sm:bottom-8 left-0 right-0 flex justify-center">
         <motion.a
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -129,7 +131,7 @@ export default memo(function Hero({ content, resumeUrl, settings }) {
             <path d="m6 9 6 6 6-6" />
           </svg>
         </motion.a>
-      </div>
+      </div>}
     </section>
   )
 })

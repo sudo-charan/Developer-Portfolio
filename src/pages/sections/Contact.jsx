@@ -1,3 +1,4 @@
+import { trackPortfolioEvent } from '../../services/portfolioAnalytics'
 import { memo } from 'react'
 import { motion } from 'framer-motion'
 import { useRef, useState } from 'react'
@@ -30,6 +31,7 @@ export default memo(function Contact({ settings }) {
     try {
       await submitContactMessage(formData)
       lastSuccess.current = Date.now()
+      trackPortfolioEvent("contact_success")
       setStatus({ type: 'success', message: 'Message sent successfully! I\'ll get back to you soon.' })
       setFormData({ name: '', email: '', subject: '', message: '' })
     } catch (err) {

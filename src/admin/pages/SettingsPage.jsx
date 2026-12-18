@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { getSettings } from '../../firebase/services'
 import { updateSettings } from '../../firebase/adminServices'
+import SectionSettings from '../components/SectionSettings'
+import MediaUpload from '../components/MediaUpload'
 import { Save } from 'lucide-react'
 import { SkeletonForm } from '../components/Skeletons'
 import { useAdminCache } from '../hooks/useAdminCache'
@@ -18,6 +20,10 @@ export default function SettingsPage() {
     return { hero: {}, about: {}, socialLinks: {}, resumeUrl: '' }
   })
   const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [preview, setPreview] = useState(false)
+  const [loadError, setLoadError] = useState('')
+  const [reload, setReload] = useState(0)
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(() => {
     const cached = get(CACHE_KEY)
@@ -35,18 +41,21 @@ export default function SettingsPage() {
         about: data?.about || {},
         socialLinks: data?.socialLinks || {},
         resumeUrl: data?.resumeUrl || '',
+        sections: data?.sections || [],
       }
       setSettings(normalized)
       setItem(CACHE_KEY, normalized)
       setLoading(false)
     }).catch((err) => {
+      setLoadError('Unable to load settings. Retry before making changes.')
       console.error('Failed to load settings:', err)
       setLoading(false)
     })
-  }, [get, setItem])
+  }, [get, setItem, reload])
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (uploading) return
     setSaving(true)
     setMessage('')
     try {
@@ -70,6 +79,8 @@ export default function SettingsPage() {
       <h1 className="text-2xl font-bold mb-6 font-mono">SETTINGS</h1>
       {loading ? (
         <SkeletonForm />
+      ) : loadError ? (
+        <div role="alert"><p>{loadError}</p><button className="btn-secondary mt-4" onClick={() => { setLoadError(''); setLoading(true); setReload(value => value + 1) }}>Retry</button></div>
       ) : (
       <form onSubmit={handleSubmit} className="space-y-8">
         <div className="border border-dark-border bg-dark-surface p-6">
@@ -94,6 +105,8 @@ export default function SettingsPage() {
             <div>
               <label className="block text-xs font-semibold uppercase tracking-widest text-text-muted mb-1">Resume URL</label>
               <input value={settings.resumeUrl || ''} onChange={(e) => setSettings({ ...settings, resumeUrl: e.target.value })} placeholder="https://example.com/resume.pdf" type="url" className="w-full px-4 py-2 bg-dark-bg border border-dark-border text-text-primary focus:outline-none focus:border-accent" />
+              <MediaUpload kind="pdf" label="Upload replacement resume (PDF)" disabled={saving} onBusy={setUploading} onUploaded={files => setSettings(previous => ({ ...previous, resumeUrl: files[0].url }))}/>
+              {settings.resumeUrl && /^https:\/\//i.test(settings.resumeUrl) && <a href={settings.resumeUrl} target="_blank" rel="noopener noreferrer" className="text-accent underline">Preview resume</a>}
             </div>
           </div>
         </div>
@@ -136,7 +149,10 @@ export default function SettingsPage() {
             </div>
           </div>
         </div>
-        <button type="submit" disabled={saving} className="btn-primary flex items-center gap-2">
+        <SectionSettings value={settings.sections} onChange={sections => setSettings(previous => ({ ...previous, sections }))}/>
+        <button type="button" className="btn-secondary" onClick={() => setPreview(value => !value)}>{preview ? "Hide preview" : "Preview headline and about"}</button>
+        {preview && <div className="border border-dark-border bg-dark-surface p-6"><h2 className="section-title">{settings.hero.name}</h2><p className="text-text-secondary">{settings.hero.title}</p><p className="mt-3">{settings.hero.description}</p><p className="mt-3">{settings.about.text}</p></div>}
+        <button type="submit" disabled={saving || uploading} className="btn-primary flex items-center gap-2">
           <Save size={18} />
           {saving ? 'Saving...' : 'Save Settings'}
         </button>

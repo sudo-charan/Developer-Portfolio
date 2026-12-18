@@ -22,6 +22,8 @@ const CertificatesPage = lazy(() => import('./admin/pages/CertificatesPage'))
 const CurrentWorkPage = lazy(() => import('./admin/pages/CurrentWorkPage'))
 const BlogPage = lazy(() => import('./admin/pages/BlogPage'))
 const MessagesPage = lazy(() => import('./admin/pages/MessagesPage'))
+const BackupPage = lazy(() => import("./admin/pages/BackupPage"))
+const MediaPage = lazy(() => import("./admin/pages/MediaPage"))
 const SettingsPage = lazy(() => import('./admin/pages/SettingsPage'))
 
 function AdminSessionLayout() {
@@ -66,6 +68,8 @@ export default function App() {
             <Route path="blog" element={<BlogPage />} />
             <Route path="messages" element={<MessagesPage />} />
             <Route path="settings" element={<SettingsPage />} />
+            <Route path="media" element={<MediaPage />} />
+            <Route path="backup" element={<BackupPage />} />
           </Route>
         </Route>
         <Route path="*" element={<NotFound />} />

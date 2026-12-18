@@ -5,6 +5,7 @@ import Hero from './sections/Hero'
 import About from './sections/About'
 import HowIWork from './sections/HowIWork'
 import Footer from '../components/Footer'
+import { normalizeSections } from '../domain/sections'
 import SectionState, { SectionSkeleton } from '../components/SectionState'
 import usePageMetadata, { SITE_ORIGIN } from '../hooks/usePageMetadata'
 
@@ -51,25 +52,25 @@ export default function Home() {
   return (
     <>
       <Hero content={siteContent} resumeUrl={settings?.resumeUrl} settings={settings} />
-      <About content={siteContent} settings={settings} />
-      <HowIWork />
-      {[
-        ['projects', 'Projects', projects, <Projects key="Projects" projects={projects.data || []} />],
-        ['skills', 'Skills', skills, <Skills key="Skills" skills={skills.data || []} />],
-        ['experience', 'Experience', experience, <Experience key="Experience" experiences={experience.data || []} />],
-        ['education', 'Education', education, <Education key="Education" education={education.data || []} />],
-        ['certificates', 'Certificates', certificates, <Certificates key="Certificates" certificates={certificates.data || []} />],
-        ['current-work', 'Current work', currentWork, <CurrentWork key="CurrentWork" currentWork={currentWork.data || []} />],
-      ].map(([id, label, state, component]) => (
-        <div key={id} id={id}>
-          <Suspense fallback={<SectionSkeleton label={label} />}>
-            <SectionState state={state} label={label}>{component}</SectionState>
-          </Suspense>
-        </div>
-      ))}
-      <Suspense fallback={<SectionSkeleton label="Contact" />}>
-        <Contact settings={settings} />
-      </Suspense>
+      {normalizeSections(settings?.sections).filter(item => item.visible).map(({ id, label }) => {
+        const content = {
+          about: <About content={siteContent} settings={settings} />,
+          'how-i-work': <HowIWork />,
+          contact: <Contact settings={settings} />,
+        }
+        const data = {
+          projects: [projects, <Projects key="Projects" projects={projects.data || []}/>],
+          skills: [skills, <Skills key="Skills" skills={skills.data || []}/>],
+          experience: [experience, <Experience key="Experience" experiences={experience.data || []}/>],
+          education: [education, <Education key="Education" education={education.data || []}/>],
+          certificates: [certificates, <Certificates key="Certificates" certificates={certificates.data || []}/>],
+          'current-work': [currentWork, <CurrentWork key="CurrentWork" currentWork={currentWork.data || []}/>],
+        }
+        const item = data[id]
+        return item ? <div key={id} id={id}><Suspense fallback={<SectionSkeleton label={label}/>}>
+          <SectionState state={item[0]} label={label}>{item[1]}</SectionState></Suspense></div> :
+          <Suspense key={id} fallback={<SectionSkeleton label={label}/>}>{content[id]}</Suspense>
+      })}
       <Footer settings={settings} />
     </>
   )

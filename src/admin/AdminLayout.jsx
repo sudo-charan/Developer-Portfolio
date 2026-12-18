@@ -20,6 +20,8 @@ const navItems = [
   { path: 'current-work', label: 'Current Work', icon: Clock },
   { path: 'blog', label: 'Blog', icon: FileText },
   { path: 'messages', label: 'Messages', icon: MessageSquare },
+  { path: 'media', label: 'Media Library', icon: FolderOpen },
+  { path: 'backup', label: 'Content Backup', icon: FileText },
   { path: 'settings', label: 'Settings', icon: Settings },
 ]
 

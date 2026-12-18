@@ -1,3 +1,4 @@
+import { trackPortfolioEvent } from '../services/portfolioAnalytics'
 import { Link, useParams } from 'react-router-dom'
 import { useProject } from '../hooks/useFirestore'
 import usePageMetadata, { SITE_ORIGIN } from '../hooks/usePageMetadata'
@@ -27,8 +28,8 @@ export default function ProjectDetail() {
           <h1 className="section-title">{project.name}</h1>
           <p className="text-text-secondary mt-4 whitespace-pre-line">{project.description}</p>
           <div className="flex flex-wrap gap-4 my-6">
-            {safeUrl(project.github) && <a className="btn-secondary" href={project.github} target="_blank" rel="noopener noreferrer">Source code</a>}
-            {safeUrl(project.demo) && <a className="btn-primary" href={project.demo} target="_blank" rel="noopener noreferrer">Live demo</a>}
+            {safeUrl(project.github) && <a className="btn-secondary" href={project.github} onClick={() => trackPortfolioEvent("project_source_click", project.id)} target="_blank" rel="noopener noreferrer">Source code</a>}
+            {safeUrl(project.demo) && <a className="btn-primary" href={project.demo} onClick={() => trackPortfolioEvent("project_demo_click", project.id)} target="_blank" rel="noopener noreferrer">Live demo</a>}
           </div>
           {safeUrl(project.image) && <img src={project.image} alt={project.name} className="w-full max-h-[500px] object-contain border border-dark-border" decoding="async" />}
           {project.caseStudy && <div className="mt-8"><MarkdownRenderer content={project.caseStudy} /></div>}

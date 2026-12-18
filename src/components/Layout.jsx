@@ -1,13 +1,15 @@
-import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { trackPortfolioEvent } from '../services/portfolioAnalytics'
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Bot, Menu, X, Sun, Moon, Download, Sparkles } from 'lucide-react'
 import { useTheme } from '../hooks/useTheme'
+import { sectionVisible } from '../domain/sections'
 import { useSettings } from '../hooks/useFirestore'
 
 const AiAssistantDrawer = lazy(() => import('./AiAssistant/AiAssistantDrawer'))
 
-const navLinks = [
+const NAV_LINKS = [
   { name: 'Home', href: '#home' },
   { name: 'About', href: '#about' },
   { name: 'Projects', href: '#projects' },
@@ -26,6 +28,7 @@ export default memo(function Layout() {
   const { theme, toggleTheme } = useTheme()
   const { data: settings } = useSettings()
   const resumeUrl = settings?.resumeUrl || null
+  const navLinks = useMemo(() => NAV_LINKS.filter(link => !link.href.startsWith("#") || link.href === "#home" || sectionVisible(settings?.sections, link.href.slice(1))), [settings?.sections])
   const navigate = useNavigate()
   const location = useLocation()
   const closeAssistant = useCallback(() => setAssistantOpen(false), [])
@@ -53,7 +56,7 @@ export default memo(function Layout() {
     window.addEventListener('resize', schedule)
     schedule()
     return () => { cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener('scroll', schedule); window.removeEventListener('resize', schedule) }
-  }, [location.pathname])
+  }, [location.pathname, navLinks])
 
   useEffect(() => {
     if (location.pathname !== '/' || !location.hash) {
@@ -147,7 +150,7 @@ export default memo(function Layout() {
               </button>
               {resumeUrl && (
                 <a
-                  href={resumeUrl}
+                  href={resumeUrl} onClick={() => trackPortfolioEvent("resume_click")}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-accent text-white hover:bg-accent/90 transition-colors"
@@ -213,7 +216,7 @@ export default memo(function Layout() {
                 })}
                 {resumeUrl && (
                   <a
-                    href={resumeUrl}
+                    href={resumeUrl} onClick={() => trackPortfolioEvent("resume_click")}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="block px-4 py-3 text-sm font-medium text-accent border-l-2 border-accent"
