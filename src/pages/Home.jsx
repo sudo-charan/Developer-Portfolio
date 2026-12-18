@@ -16,7 +16,7 @@ const CurrentWork = lazy(() => import('./sections/CurrentWork'))
 const Contact = lazy(() => import('./sections/Contact'))
 
 function SectionSkeleton() {
-  return <div className="py-24 px-4"><div className="max-w-6xl mx-auto" /></div>
+  return <div className="portfolio-section" role="status" aria-label="Loading section"><div className="portfolio-container portfolio-skeleton" /></div>
 }
 
 export default function Home() {
@@ -55,13 +55,13 @@ export default function Home() {
     <>
       <Hero content={siteContent} resumeUrl={settings?.resumeUrl} settings={settings} />
       <About content={siteContent} settings={settings} />
-      <HowIWork />
       <Suspense fallback={<SectionSkeleton />}>
         <Projects projects={projects || []} loading={projectsLoading} />
       </Suspense>
       <Suspense fallback={<SectionSkeleton />}>
         <Skills skills={skills || []} loading={skillsLoading} />
       </Suspense>
+      <HowIWork />
       <Suspense fallback={<SectionSkeleton />}>
         <Experience experiences={experience || []} loading={expLoading} />
       </Suspense>

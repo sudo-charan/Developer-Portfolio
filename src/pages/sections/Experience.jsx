@@ -2,10 +2,10 @@ import { memo } from 'react'
 import { motion } from 'framer-motion'
 import { MapPin, Calendar } from 'lucide-react'
 
-export default memo(function Experience({ experiences }) {
+export default memo(function Experience({ experiences = [], loading = false }) {
   return (
-    <section id="experience" className="py-16 px-4" style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 500px' }}>
-      <div className="max-w-5xl mx-auto">
+    <section id="experience" className="portfolio-section">
+      <div className="portfolio-container">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -16,7 +16,8 @@ export default memo(function Experience({ experiences }) {
           <h2 className="section-title">Professional Experience</h2>
         </motion.div>
 
-        <div className="space-y-8">
+        {loading && !experiences.length ? <div className="portfolio-skeleton" role="status" aria-label="Loading experience" /> : !experiences.length ? <p className="portfolio-empty">No experience listed yet.</p> : null}
+        <div className="portfolio-timeline space-y-5">
           {(experiences || []).map((exp, index) => (
             <motion.div
               key={exp.id}
@@ -24,14 +25,14 @@ export default memo(function Experience({ experiences }) {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: index * 0.1 }}
-              className="border border-dark-border bg-dark-surface p-6 lg:p-8 hover:border-accent/30 transition-all duration-300 hover:-translate-y-0.5"
+              className="portfolio-timeline-item portfolio-card p-5 sm:p-7"
             >
               <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-4">
                 <div>
                   <h3 className="text-xl font-bold mb-1">{exp.title}</h3>
                   <p className="text-text-primary font-medium">{exp.company}</p>
                 </div>
-                <div className="flex items-center gap-4 text-sm text-text-muted">
+                <div className="flex flex-wrap items-center gap-4 text-sm text-text-muted">
                   <span className="flex items-center gap-1 font-mono text-xs">
                     <Calendar size={14} />
                     {exp.startDate} – {exp.endDate || 'Present'}
@@ -42,7 +43,7 @@ export default memo(function Experience({ experiences }) {
                   </span>
                 </div>
               </div>
-              <p className="text-text-secondary text-sm leading-relaxed">
+              <p className="text-text-secondary text-base leading-7 whitespace-pre-line">
                 {exp.description}
               </p>
             </motion.div>

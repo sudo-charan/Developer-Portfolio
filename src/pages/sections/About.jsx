@@ -14,9 +14,9 @@ export default memo(function About({ content, settings }) {
     <section id="about" className="portfolio-section px-5 py-20 sm:px-8 lg:px-12">
       <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
         <motion.div initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
-          <p className="section-label">01 / The person behind the code</p>
+          <p className="section-label">About me</p>
           <h2 className="section-title">Building with <span className="text-accent">purpose.</span></h2>
-          <p className="text-sm font-mono text-text-muted">Developer. Problem solver. Lifelong learner.</p>
+          
         </motion.div>
         <div className="space-y-7">
           <p className="max-w-2xl text-lg leading-9 text-text-secondary">{aboutData.text || "I'm an Information Science and Engineering student with hands-on experience in full-stack web development. I'm passionate about building practical software, exploring AI-based systems, cybersecurity, and networking. I believe in learning by doing — every project is a chance to understand something deeper."}</p>
