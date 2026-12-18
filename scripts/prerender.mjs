@@ -1,3 +1,4 @@
+import { fetchPublicDocuments } from '../server/publicFirestore.js'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -40,14 +41,9 @@ function firestoreFields(fields = {}) {
 }
 
 async function fetchDocuments(projectId, collection) {
-  if (!projectId) return []
-  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${collection}`
-  const response = await fetch(url, { signal: AbortSignal.timeout(8000) })
-  if (!response.ok) throw new Error(`Firestore returned ${response.status} for ${collection}.`)
-  const data = await response.json()
-  return (data.documents || []).map((document) => ({
-    id: document.name.split('/').pop(),
+  return (await fetchPublicDocuments(projectId, process.env.VITE_FIREBASE_API_KEY, collection)).map(document => ({
     ...firestoreFields(document.fields),
+    id: document.name.split('/').pop(),
   }))
 }
 
@@ -114,16 +110,13 @@ async function main() {
   let settings = null
   let posts = []
 
-  try {
-    projects = await fetchDocuments(projectId, 'projects')
-    posts = (await fetchDocuments(projectId, 'blogPosts'))
-      .filter((post) => post.status === 'published')
-      .sort((a, b) => new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0))
-    const settingsDocuments = await fetchDocuments(projectId, 'settings')
-    settings = settingsDocuments.find((item) => item.id === 'general') || null
-  } catch (error) {
-    console.warn(`Prerender data fetch skipped: ${error.message}`)
-  }
+  const [projectResult, postResult, settingsResult] = await Promise.allSettled([
+    fetchDocuments(projectId,'projects'), fetchDocuments(projectId,'blogPosts'), fetchDocuments(projectId,'settings'),
+  ])
+  if (projectResult.status === 'fulfilled') projects = projectResult.value
+  if (postResult.status === 'fulfilled') posts = postResult.value.filter(post => post.status === 'published').sort((a,b) => new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0))
+  if (settingsResult.status === 'fulfilled') settings = settingsResult.value.find(item => item.id === 'general') || null
+  if ([projectResult,postResult,settingsResult].some(result => result.status === 'rejected')) console.warn('Some public content could not be fetched; using available data for prerender.')
 
   const pages = [
     {
@@ -148,7 +141,7 @@ async function main() {
       image: project.image,
       body: `<article><h1>${escapeHtml(project.name)}</h1><p>${escapeHtml(project.description)}</p><p>${escapeHtml(plainText(project.caseStudy || ""))}</p></article>`,
     })),
-    ...posts.map((post) => ({
+    ...posts.filter(post => post.id && ![".", ".."].includes(post.id)).map((post) => ({
       file: join('blog', post.id, 'index.html'),
       title: `${post.title} | Charanraj M`,
       description: post.excerpt || plainText(post.content).slice(0, 160),

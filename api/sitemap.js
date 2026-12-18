@@ -1,6 +1,5 @@
 const SITE_URL = 'https://charanrajofficial.vercel.app'
-const PAGE_SIZE = 1000
-const MAX_PAGES = 20
+import { fetchPublicDocuments } from '../server/publicFirestore.js'
 
 function xmlEscape(value) {
   return String(value)
@@ -19,35 +18,10 @@ function publishedDate(fields) {
   return Number.isNaN(date.getTime()) ? '' : date.toISOString()
 }
 
-async function getPublicEntries(projectId, apiKey, collection = "blogPosts") {
-  const posts = []
-  let pageToken
-
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const url = new URL(
-      `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${collection}`,
-    )
-    url.searchParams.set('pageSize', String(PAGE_SIZE))
-    if (apiKey) url.searchParams.set('key', apiKey)
-    if (pageToken) url.searchParams.set('pageToken', pageToken)
-
-    const response = await fetch(url)
-    if (!response.ok) {
-      throw new Error(`Firestore returned ${response.status} while listing published blog posts.`)
-    }
-
-    const data = await response.json()
-    for (const document of data.documents || []) {
-      if (collection === 'blogPosts' && document.fields?.status?.stringValue !== 'published') continue
-      const id = document.name?.split('/').pop()
-      if (id) posts.push({ id, publishedAt: publishedDate(document.fields) })
-    }
-
-    pageToken = data.nextPageToken
-    if (!pageToken) return posts
-  }
-
-  throw new Error(`Published blog post listing exceeded the ${MAX_PAGES}-page sitemap limit.`)
+async function getPublicEntries(projectId, apiKey, collection = 'blogPosts') {
+  return (await fetchPublicDocuments(projectId, apiKey, collection))
+    .map(document => ({ id:document.name?.split('/').pop(), publishedAt:publishedDate(document.fields) }))
+    .filter(entry => entry.id)
 }
 
 export default async function handler(req, res) {

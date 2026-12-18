@@ -14,8 +14,28 @@ async function adminStorage() {
   if (localEmulator && !emulatorConnected) { connectStorageEmulator(storage, "127.0.0.1", 9199); emulatorConnected = true }
   return storage
 }
+// Project screenshots retain aspect ratio and are resized only when it saves bytes.
+export async function optimizeProjectImage(file) {
+  if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size < 150_000 || typeof createImageBitmap !== 'function') return file
+  let bitmap
+  try {
+    bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return file
+    ctx.drawImage(bitmap,0,0,canvas.width,canvas.height)
+    const blob = await new Promise(resolve => canvas.toBlob(resolve,'image/webp',0.86))
+    if (blob?.type !== 'image/webp' || blob.size >= file.size) return file
+    return new File([blob],file.name.replace(/\.[^.]+$/,'')+'.webp',{type:'image/webp'})
+  } catch { return file }
+  finally { bitmap?.close() }
+}
 export async function uploadMedia(file, kind = 'any') {
   validateMedia(file, kind)
+  if (kind === 'image') file = await optimizeProjectImage(file)
   const storage = await adminStorage()
   const name = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-120)
   const target = ref(storage, 'portfolioMedia/' + crypto.randomUUID() + '-' + name)

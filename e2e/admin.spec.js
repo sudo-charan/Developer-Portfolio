@@ -35,9 +35,13 @@ test('admin signs in, previews and creates a case study; visitor opens it', asyn
   const query = await db.collection('projects').where('name','==',name).get()
   expect(query.size).toBe(1)
   expect(query.docs[0].data().caseStudy).toBe('## Verified test case')
+  await page.getByRole('button',{name:'Edit ' + name, exact:true}).click()
+  await page.getByLabel('Case Study (Markdown)').fill('## Updated test case')
+  await page.getByRole('button',{name:'Update',exact:true}).click()
+  await expect(page.getByRole('button',{name:'Edit ' + name,exact:true})).toBeVisible()
   await page.goto('/projects/' + query.docs[0].id)
   await expect(page.getByRole('heading',{name,exact:true})).toBeVisible()
-  await expect(page.getByRole('heading',{name:'Verified test case'})).toBeVisible()
+  await expect(page.getByRole('heading',{name:'Updated test case'})).toBeVisible()
 })
 
 test('contact submission persists with public write and no public read', async ({ page },info) => {
