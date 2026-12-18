@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import './setup-dom.js'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 const { submit } = vi.hoisted(() => ({ submit: vi.fn() }))
 vi.mock('../src/firebase/services', () => ({ submitContactMessage: submit }))
@@ -27,11 +27,14 @@ describe('Contact form', () => {
     expect(screen.getByLabelText('Name')).toHaveValue('')
   })
   it('shows a failure and preserves input', async () => {
-    submit.mockRejectedValue(new Error('Network unavailable'))
+    let rejectRequest
+    submit.mockImplementation(() => new Promise((_resolve, reject) => { rejectRequest = reject }))
     const user = userEvent.setup()
     render(<Contact />)
     await fillForm(user)
     await user.click(screen.getByRole('button', { name: 'Send Message' }))
+    expect(submit).toHaveBeenCalledTimes(1)
+    await act(async () => { rejectRequest(new Error('Network unavailable')) })
     expect(await screen.findByRole('alert')).toHaveTextContent('Network unavailable')
     expect(screen.getByLabelText('Message')).toHaveValue('Test message')
   })
