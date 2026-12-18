@@ -1,6 +1,6 @@
 import { memo } from 'react'
 import { motion } from 'framer-motion'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Mail, Send } from 'lucide-react'
 import { submitContactMessage } from '../../firebase/services'
 import SocialLinks from '../../components/SocialLinks'
@@ -10,15 +10,26 @@ export default memo(function Contact({ settings }) {
   const [formData, setFormData] = useState({ name: '', email: '', subject: '', message: '' })
   const [status, setStatus] = useState({ type: '', message: '' })
   const [loading, setLoading] = useState(false)
+  const [website, setWebsite] = useState('')
+  const lastSuccess = useRef(0)
+  const submitting = useRef(false)
 
   const socialLinks = settings?.socialLinks || {}
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (submitting.current) return
+    if (website.trim()) return
+    if (Date.now() - lastSuccess.current < 30000) {
+      setStatus({ type: 'error', message: 'Please wait 30 seconds before sending another message.' })
+      return
+    }
+    submitting.current = true
     setLoading(true)
     setStatus({ type: '', message: '' })
     try {
       await submitContactMessage(formData)
+      lastSuccess.current = Date.now()
       setStatus({ type: 'success', message: 'Message sent successfully! I\'ll get back to you soon.' })
       setFormData({ name: '', email: '', subject: '', message: '' })
     } catch (err) {
@@ -27,6 +38,7 @@ export default memo(function Contact({ settings }) {
         message: err instanceof Error ? err.message : 'Unable to send message right now. Please try again later.',
       })
     } finally {
+      submitting.current = false
       setLoading(false)
     }
   }
@@ -58,6 +70,10 @@ export default memo(function Contact({ settings }) {
             viewport={{ once: true }}
           >
             <form onSubmit={handleSubmit} className="space-y-6">
+              <div aria-hidden="true" className="absolute -left-[9999px]">
+                <label htmlFor="contact-website">Leave this field empty</label>
+                <input id="contact-website" tabIndex={-1} autoComplete="off" value={website} onChange={e => setWebsite(e.target.value)} />
+              </div>
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="contact-name" className="block text-xs font-semibold uppercase tracking-widest text-text-muted mb-2">Name</label>

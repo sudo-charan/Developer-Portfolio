@@ -157,3 +157,19 @@ firebase deploy
 ## License
 
 Private project. All rights reserved.
+
+### Reproducible development and verification
+
+Use Node.js 24 and `npm ci` (all unit and browser-test dependencies are in the lockfile).
+Run `npm run lint`, `npm run typecheck`, `npm test`, `npx playwright install chromium`,
+`npm run test:e2e`, and `npm run build`. The browser smoke tests use a local site without
+production credentials; authenticated admin write journeys need a separate test Firebase project.
+Public reads share a short in-memory cache; successful admin mutations invalidate it.
+Project details resolve at `/projects/:id` and have route-specific metadata, generated sitemap
+entries, and build-time prerendered pages when public data is available.
+
+Contact requests retain the existing Firestore access rules and validation, with client-side
+duplicate-submit protection, a honeypot, and a cooldown. Client checks are not a server-enforced
+rate limit: enable Firebase App Check enforcement after validating legitimate traffic, or move
+contact writes to a rate-limited trusted server endpoint before disabling direct client writes.
+Deploy security rules deliberately after emulator validation; source changes do not deploy rules.

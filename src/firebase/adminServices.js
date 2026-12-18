@@ -14,6 +14,7 @@ import { getIdTokenResult } from '@firebase/auth'
 import { db, auth } from './config'
 import { withTimeout, getUserFriendlyFirebaseError } from './errors'
 import { requireDb } from './services'
+import { invalidatePublicCache } from '../hooks/publicCache'
 
 /**
  * Ensures the current user has a valid Firebase ID token with the `admin`
@@ -54,6 +55,7 @@ async function commitAuditedMutation({ action, collectionName, entityId, label, 
       createdAt: serverTimestamp(),
     })
     await batch.commit()
+    invalidatePublicCache()
   })
 }
 
@@ -609,6 +611,7 @@ export const bulkUpdateMessages = async (ids, updates) => {
       const batch = writeBatch(db)
       ids.forEach((id) => batch.update(doc(db, 'contactMessages', id), updates))
       await batch.commit()
+    invalidatePublicCache()
     })
   } catch (err) {
     console.error('bulkUpdateMessages failed:', err)

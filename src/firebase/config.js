@@ -13,6 +13,7 @@ const firebaseConfig = {
 
 let app = null
 try {
+  if (!firebaseConfig.apiKey || !firebaseConfig.projectId) throw new Error('Firebase configuration is missing')
   const hasExisting = getApps().length > 0
   app = hasExisting ? getApp() : initializeApp(firebaseConfig)
 } catch (error) {

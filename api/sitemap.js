@@ -19,13 +19,13 @@ function publishedDate(fields) {
   return Number.isNaN(date.getTime()) ? '' : date.toISOString()
 }
 
-async function getPublishedPosts(projectId, apiKey) {
+async function getPublicEntries(projectId, apiKey, collection = "blogPosts") {
   const posts = []
   let pageToken
 
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const url = new URL(
-      `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/blogPosts`,
+      `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${collection}`,
     )
     url.searchParams.set('pageSize', String(PAGE_SIZE))
     if (apiKey) url.searchParams.set('key', apiKey)
@@ -38,7 +38,7 @@ async function getPublishedPosts(projectId, apiKey) {
 
     const data = await response.json()
     for (const document of data.documents || []) {
-      if (document.fields?.status?.stringValue !== 'published') continue
+      if (collection === 'blogPosts' && document.fields?.status?.stringValue !== 'published') continue
       const id = document.name?.split('/').pop()
       if (id) posts.push({ id, publishedAt: publishedDate(document.fields) })
     }
@@ -62,10 +62,11 @@ export default async function handler(req, res) {
   }
 
   try {
-    const posts = await getPublishedPosts(projectId, process.env.VITE_FIREBASE_API_KEY)
+    const [posts, projects] = await Promise.all([getPublicEntries(projectId, process.env.VITE_FIREBASE_API_KEY), getPublicEntries(projectId, process.env.VITE_FIREBASE_API_KEY, "projects")])
     const entries = [
       { path: '/', lastmod: '' },
       { path: '/blog', lastmod: '' },
+      ...projects.map(project => ({ path: '/projects/' + encodeURIComponent(project.id), lastmod: '' })),
       ...posts.map((post) => ({
         path: `/blog/${encodeURIComponent(post.id)}`,
         lastmod: post.publishedAt,
