@@ -4,7 +4,7 @@ import { MapPin, Calendar } from 'lucide-react'
 
 export default memo(function Experience({ experiences }) {
   return (
-    <section id="experience" className="py-16 px-4" style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 500px' }}>
+    <section className="py-16 px-4" style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 500px' }}>
       <div className="max-w-5xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -24,14 +24,14 @@ export default memo(function Experience({ experiences }) {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: index * 0.1 }}
-              className="border border-dark-border bg-dark-surface p-6 lg:p-8 hover:border-accent/30 transition-all duration-300 hover:-translate-y-0.5"
+              className="border border-dark-border bg-dark-surface p-6 lg:p-8 hover:border-accent/30 transition-all duration-300 motion-safe:hover:-translate-y-0.5"
             >
               <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-4">
                 <div>
                   <h3 className="text-xl font-bold mb-1">{exp.title}</h3>
                   <p className="text-text-primary font-medium">{exp.company}</p>
                 </div>
-                <div className="flex items-center gap-4 text-sm text-text-muted">
+                <div className="flex flex-wrap items-center gap-4 text-sm text-text-muted">
                   <span className="flex items-center gap-1 font-mono text-xs">
                     <Calendar size={14} />
                     {exp.startDate} – {exp.endDate || 'Present'}

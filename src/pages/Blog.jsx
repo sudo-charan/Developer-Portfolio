@@ -8,7 +8,7 @@ import BlogCardSkeleton from '../components/blog/BlogCardSkeleton'
 import usePageMetadata, { SITE_ORIGIN } from '../hooks/usePageMetadata'
 
 export default function Blog() {
-  const { data: posts = [], loading, error } = useBlogPosts('published')
+  const { data: posts = [], loading, error, retry } = useBlogPosts('published')
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('all')
   usePageMetadata({
@@ -86,7 +86,7 @@ export default function Blog() {
           </div>
         ) : error ? (
           <div className="text-center py-20 text-text-muted">
-            Failed to load blog posts. Please try again later.
+            Failed to load blog posts. <button type="button" className="text-accent underline" onClick={retry}>Retry</button>
           </div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-20 text-text-muted">

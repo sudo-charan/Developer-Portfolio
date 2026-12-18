@@ -5,6 +5,7 @@ import Hero from './sections/Hero'
 import About from './sections/About'
 import HowIWork from './sections/HowIWork'
 import Footer from '../components/Footer'
+import SectionState, { SectionSkeleton } from '../components/SectionState'
 import usePageMetadata, { SITE_ORIGIN } from '../hooks/usePageMetadata'
 
 const Projects = lazy(() => import('./sections/Projects'))
@@ -15,19 +16,15 @@ const Certificates = lazy(() => import('./sections/Certificates'))
 const CurrentWork = lazy(() => import('./sections/CurrentWork'))
 const Contact = lazy(() => import('./sections/Contact'))
 
-function SectionSkeleton() {
-  return <div className="py-24 px-4"><div className="max-w-6xl mx-auto" /></div>
-}
-
 export default function Home() {
   const { data: siteContent } = useSiteContent()
   const { settings } = useOutletContext() || {}
-  const { data: projects, loading: projectsLoading } = useProjects()
-  const { data: skills, loading: skillsLoading } = useSkills({ defer: 100 })
-  const { data: experience, loading: expLoading } = useExperience({ defer: 150 })
-  const { data: education, loading: eduLoading } = useEducation({ defer: 200 })
-  const { data: certificates, loading: certLoading } = useCertificates({ defer: 250 })
-  const { data: currentWork, loading: workLoading } = useCurrentWork({ defer: 300 })
+  const projects = useProjects()
+  const skills = useSkills({ defer: 100 })
+  const experience = useExperience({ defer: 150 })
+  const education = useEducation({ defer: 200 })
+  const certificates = useCertificates({ defer: 250 })
+  const currentWork = useCurrentWork({ defer: 300 })
   const hero = settings?.hero || siteContent?.hero || {}
   const name = hero.name || 'Charanraj M'
   const title = hero.title || 'Full-Stack Developer · Cybersecurity Enthusiast · ISE Student'
@@ -56,25 +53,21 @@ export default function Home() {
       <Hero content={siteContent} resumeUrl={settings?.resumeUrl} settings={settings} />
       <About content={siteContent} settings={settings} />
       <HowIWork />
-      <Suspense fallback={<SectionSkeleton />}>
-        <Projects projects={projects || []} loading={projectsLoading} />
-      </Suspense>
-      <Suspense fallback={<SectionSkeleton />}>
-        <Skills skills={skills || []} loading={skillsLoading} />
-      </Suspense>
-      <Suspense fallback={<SectionSkeleton />}>
-        <Experience experiences={experience || []} loading={expLoading} />
-      </Suspense>
-      <Suspense fallback={<SectionSkeleton />}>
-        <Education education={education || []} loading={eduLoading} />
-      </Suspense>
-      <Suspense fallback={<SectionSkeleton />}>
-        <Certificates certificates={certificates || []} loading={certLoading} />
-      </Suspense>
-      <Suspense fallback={<SectionSkeleton />}>
-        <CurrentWork currentWork={currentWork || []} loading={workLoading} />
-      </Suspense>
-      <Suspense fallback={<SectionSkeleton />}>
+      {[
+        ['projects', 'Projects', projects, <Projects key="Projects" projects={projects.data || []} />],
+        ['skills', 'Skills', skills, <Skills key="Skills" skills={skills.data || []} />],
+        ['experience', 'Experience', experience, <Experience key="Experience" experiences={experience.data || []} />],
+        ['education', 'Education', education, <Education key="Education" education={education.data || []} />],
+        ['certificates', 'Certificates', certificates, <Certificates key="Certificates" certificates={certificates.data || []} />],
+        ['current-work', 'Current work', currentWork, <CurrentWork key="CurrentWork" currentWork={currentWork.data || []} />],
+      ].map(([id, label, state, component]) => (
+        <div key={id} id={id}>
+          <Suspense fallback={<SectionSkeleton label={label} />}>
+            <SectionState state={state} label={label}>{component}</SectionState>
+          </Suspense>
+        </div>
+      ))}
+      <Suspense fallback={<SectionSkeleton label="Contact" />}>
         <Contact settings={settings} />
       </Suspense>
       <Footer settings={settings} />

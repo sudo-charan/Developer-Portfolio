@@ -38,8 +38,8 @@ export default memo(function CurrentWork({ currentWork }) {
                 <div className="p-3 border border-dark-border bg-dark-bg flex-shrink-0">
                   <Clock className="text-accent" size={24} />
                 </div>
-                <div className="flex-1">
-                  <div className="flex items-center gap-3 mb-2">
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-3 mb-2">
                     <h3 className="text-lg font-bold">{item.title}</h3>
                       <span className={`flex items-center gap-1 px-2 py-1 text-xs font-medium border ${
                         item.status === 'in-progress'

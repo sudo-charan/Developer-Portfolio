@@ -1,6 +1,6 @@
 import { useEffect, useRef, useMemo } from 'react'
 
-const PARTICLE_COUNT = 16
+const PARTICLE_COUNT = 12
 const PARTICLES = Array.from({ length: PARTICLE_COUNT }, (_, i) => ({
   id: i,
   left: `${5 + Math.random() * 90}%`,
@@ -11,7 +11,7 @@ const PARTICLES = Array.from({ length: PARTICLE_COUNT }, (_, i) => ({
   opacity: 0.1 + Math.random() * 0.25,
 }))
 
-const FLOATING_SHAPES_COUNT = 12
+const FLOATING_SHAPES_COUNT = 8
 const FLOATING_SHAPES = Array.from({ length: FLOATING_SHAPES_COUNT }, (_, i) => ({
   id: i,
   size: 12 + Math.random() * 36,
@@ -24,7 +24,7 @@ const FLOATING_SHAPES = Array.from({ length: FLOATING_SHAPES_COUNT }, (_, i) => 
   isCircle: i % 3 === 0,
 }))
 
-const NODES_COUNT = 6
+const NODES_COUNT = 4
 const NODES = Array.from({ length: NODES_COUNT }, (_, i) => ({
   id: i,
   left: `${10 + Math.random() * 80}%`,
@@ -43,7 +43,7 @@ export default function BackgroundFX() {
 
   useEffect(() => {
     const layers = parallaxLayersRef.current
-    if (layers.length === 0 || prefersReduced.current) return
+    if (layers.length === 0 || prefersReduced.current || !window.matchMedia("(pointer: fine)").matches) return
 
     const updateTransforms = () => {
       const { x, y } = targetRef.current
@@ -58,7 +58,7 @@ export default function BackgroundFX() {
     }
 
     const handleMouseMove = (e) => {
-      if (prefersReduced.current) return
+      if (prefersReduced.current || document.hidden || window.scrollY > window.innerHeight) return
       const { innerWidth, innerHeight } = window
       targetRef.current = {
         x: (e.clientX / innerWidth - 0.5) * 2,
@@ -71,7 +71,7 @@ export default function BackgroundFX() {
     }
 
     const handleMouseLeave = () => {
-      if (prefersReduced.current) return
+      if (prefersReduced.current || document.hidden || window.scrollY > window.innerHeight) return
       targetRef.current = { x: 0, y: 0 }
       if (!tickingRef.current) {
         tickingRef.current = true
@@ -98,7 +98,7 @@ export default function BackgroundFX() {
   const nodes = useMemo(() => NODES, [])
 
   return (
-    <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+    <div className="absolute inset-0 overflow-hidden pointer-events-none hero-background-effects" aria-hidden="true">
       {/* Layer 0: Base background + grid + ground plane (depth 0.03) */}
       <div ref={(el) => (parallaxLayersRef.current[0] = el)} className="absolute inset-0">
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-dark-bg to-dark-bg" />

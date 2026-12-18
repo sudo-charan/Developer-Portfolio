@@ -15,7 +15,7 @@ html.dark {
 
   --color-text-primary: #f8fafc;
   --color-text-secondary: #94a3b8;
-  --color-text-muted: #64748b;
+  --color-text-muted: #94a3b8;
   --color-text-inverse: #0f172a;
 
   --color-accent: #f97316;
@@ -613,3 +613,17 @@ html.light .blog-prose {
 }
 
 
+
+/* Retain the portfolio theme while improving fixed-header navigation and readability. */
+[id] { scroll-margin-top: 88px; }
+#main-content { scroll-margin-top: 64px; }
+#main-content :focus-visible { outline-offset: 3px; }
+html.light .btn-primary { color: #fff; background: #c2410c; }
+@media (max-width: 640px) {
+  #main-content { overflow-wrap: anywhere; }
+  .hero-background-effects * { animation-duration: 45s !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-background-effects * { animation: none !important; transform: none !important; }
+  html { scroll-behavior: auto !important; }
+}
