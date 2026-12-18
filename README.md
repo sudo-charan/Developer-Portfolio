@@ -6,7 +6,7 @@ Modern, dark-themed personal portfolio website built with React, Vite, Tailwind 
 
 - **Responsive design** — Mobile-first layout with Tailwind CSS
 - **Dark theme** — Full dark mode with smooth transitions via Tailwind CSS 4
-- **"Ask Charan AI" Assistant** — Interactive cyberpunk floating drawer AI agent for recruiters and tech leads powered by a Vercel Serverless Function (`/api/ask-charan`) using server-only `GEMINI_API_KEY` / `OPENAI_API_KEY` with Firestore as source of truth and client fallback
+- **"Ask Charan AI" Assistant** — Interactive cyberpunk floating drawer AI agent for recruiters and tech leads powered by a Vercel Serverless Function (`/api/ask-charan`) using server-only `GEMINI_API_KEY` / `OPENAI_API_KEY` with Firestore as source of truth and a grounded local fallback
 - **Admin dashboard** — Full CRUD management for projects, skills, experience, education, certificates, blog posts, and contact messages, with an admin-only recent activity history
 - **Firebase backend** — Real-time data with Firestore, authentication with Firebase Auth, and file storage with Firebase Storage
 - **Blog** — Markdown content management with draft preview, publish/unpublish, and scheduled publishing
@@ -113,7 +113,7 @@ To cancel a scheduled post, change its status to Draft in the admin blog editor.
 
 The public contact form writes through the Firebase client SDK and does not require a Firebase service-account secret or Vercel environment variable. Firestore rules allow unauthenticated creates only for validated contact-message fields; public reads, updates, and deletes remain denied. Deploy the Firestore rules before using the form.
 
-The AI assistant uses the serverless `/api/ask-charan` route. Configure its server-only API keys in Vercel. That endpoint limits request size and conversation history and applies a best-effort in-memory limit of 12 requests per IP per 10 minutes; in-memory limits can reset across serverless instances or cold starts.
+The AI assistant uses the serverless `/api/ask-charan` route. Configure its server-only API keys in Vercel. That endpoint limits request size and conversation history and applies a best-effort in-memory limit of 8 requests per IP and 60 total per warm instance per 10 minutes; in-memory limits can reset across serverless instances or cold starts.
 
 ## Firebase Security
 
@@ -186,3 +186,14 @@ download a new backup before restoring, and protect backups that include unpubli
 Custom Vercel Analytics events contain only event names and optional project IDs; metrics require
 custom-event support on the deployment. Browser link checks report CORS failures as unverified,
 not proven broken. No live backend changes are performed by these commits.
+
+### Ask Charan AI configuration
+
+Set server-only `GEMINI_API_KEY` / `OPENAI_API_KEY` and optionally `GEMINI_MODEL` /
+`OPENAI_MODEL` in the deployment. No provider call is made without a configured key.
+The server reads public Firestore data with a 60-second successful-context cache; client-provided
+profile claims are never used as authoritative server context. Timeouts, capped input/output,
+per-IP and per-instance budgets and data-only fallback reduce abuse and avoid fabricated defaults.
+The budgets are best-effort per serverless instance, not durable across instances. Configure a
+provider quota/budget and a distributed rate limiter or edge rate limit for stronger enforcement.
+Provider API credentials and live availability were not exercised by local tests.
