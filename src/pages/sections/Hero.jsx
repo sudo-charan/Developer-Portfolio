@@ -16,19 +16,18 @@ export default memo(function Hero({ content, resumeUrl, settings }) {
   }
 
   return (
-    <section id="home" className="relative isolate flex min-h-[min(860px,100svh)] items-center overflow-hidden pt-32 pb-24 lg:min-h-screen lg:pt-28">
+    <section id="home" className="relative isolate flex min-h-[min(760px,100svh)] items-center overflow-hidden pt-32 pb-24 lg:min-h-[min(800px,100svh)] lg:pt-28">
       <BackgroundFX />
-      <div className="cinematic-vignette pointer-events-none" />
-      <div className="relative z-10 mx-auto grid w-full max-w-7xl items-center gap-14 px-5 sm:px-8 lg:grid-cols-[1.15fr_0.85fr] lg:gap-10 lg:px-12">
+      
+      <div className="relative z-10 mx-auto grid w-full max-w-7xl items-center gap-14 px-5 sm:px-8 lg:grid-cols-[1.1fr_0.9fr] lg:gap-10 lg:px-12">
         <div className="text-center lg:text-left">
           <motion.div {...enter(0.08)} className="mb-7">
             <span className="inline-flex items-center gap-2 rounded-full border border-accent/25 bg-accent/5 px-4 py-2 text-xs font-mono text-text-secondary">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,.6)]" />
+              <span className="h-2 w-2 rounded-full bg-accent shadow-[0_0_12px_rgba(249,115,22,.35)]" />
               {heroData.badge || 'Available for opportunities'}
             </span>
           </motion.div>
-          <motion.p {...enter(0.14)} className="mb-3 text-xs font-mono uppercase tracking-[0.25em] text-accent">Software engineering · Thoughtful design</motion.p>
-          <motion.h1 {...enter(0.2)} className="mb-6 text-[clamp(3.2rem,6.8vw,6.8rem)] font-extrabold leading-[1.04] tracking-[-0.055em] text-text-primary">
+          <motion.h1 {...enter(0.2)} className="mb-6 text-[clamp(2.8rem,6.3vw,6.1rem)] font-extrabold leading-[1.04] tracking-[-0.055em] text-text-primary">
             Hi, I'm <span className="text-accent">{heroData.name || 'Charanraj M'}</span><span className="text-accent">.</span>
           </motion.h1>
           <motion.p {...enter(0.29)} className="mb-5 max-w-2xl text-lg font-medium leading-snug text-text-secondary sm:text-xl lg:text-2xl">
@@ -46,7 +45,7 @@ export default memo(function Hero({ content, resumeUrl, settings }) {
             <SocialLinks links={socialLinks} />
           </motion.div>
         </div>
-        <motion.div {...enter(0.28)} className="hidden w-full sm:block">
+        <motion.div {...enter(0.28)} className="hidden w-full lg:block">
           <HeroVisual />
         </motion.div>
       </div>

@@ -102,7 +102,7 @@ function renderFormattedMessage(text, onNavigate) {
   })
 }
 
-export default memo(function AiAssistantDrawer({ isOpen, onClose, returnFocusRef }) {
+export default memo(function AiAssistantDrawer({ isOpen, onClose, returnFocusRef, onNavigateSection }) {
   const [messages, setMessages] = useState([
     {
       ...INITIAL_WELCOME,
@@ -232,17 +232,25 @@ export default memo(function AiAssistantDrawer({ isOpen, onClose, returnFocusRef
     ])
   }
 
-  const handleCopyText = (msgId, text) => {
-    navigator.clipboard.writeText(text)
-    setCopiedId(msgId)
-    setTimeout(() => setCopiedId(null), 2000)
+  const handleCopyText = async (msgId, text) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopiedId(msgId)
+      setTimeout(() => setCopiedId(null), 2000)
+    } catch {
+      setCopiedId(null)
+    }
   }
 
   const handleNavigate = (hashtag) => {
     const sectionId = hashtag.replace('#', '')
-    const el = document.getElementById(sectionId)
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' })
+    const allowed = ['home', 'about', 'projects', 'skills', 'how-i-work', 'experience', 'education', 'certificates', 'current-work', 'contact']
+    if (!allowed.includes(sectionId)) return
+    if (onNavigateSection) {
+      onClose()
+      onNavigateSection('#' + sectionId)
+    } else {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' })
     }
   }
 
@@ -265,7 +273,7 @@ export default memo(function AiAssistantDrawer({ isOpen, onClose, returnFocusRef
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 16 }}
               transition={{ type: 'spring', damping: 25, stiffness: 320 }}
-              className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 z-50 w-auto sm:w-[400px] h-[min(620px,calc(100vh-80px))] bg-dark-surface/95 backdrop-blur-md border border-accent/30 rounded-2xl shadow-2xl shadow-black/80 flex flex-col font-sans overflow-hidden"
+              className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 z-50 w-auto sm:w-[440px] portfolio-assistant bg-dark-surface backdrop-blur-md border border-dark-border rounded-2xl shadow-2xl shadow-black/40 flex flex-col font-sans overflow-hidden"
               ref={dialogRef}
               role="dialog"
               aria-modal="true"
@@ -281,22 +289,20 @@ export default memo(function AiAssistantDrawer({ isOpen, onClose, returnFocusRef
                   <div>
                     <div className="flex items-center gap-1.5">
                       <h3 id="assistant-dialog-title" className="font-bold font-mono tracking-wide text-text-primary text-xs sm:text-sm">
-                        ASK CHARAN AI
+                        Ask Charan AI
                       </h3>
-                      <span className="px-1.5 py-0.2 text-[9px] font-mono border border-accent/30 text-accent bg-accent/5 uppercase rounded-full">
-                        ONLINE
-                      </span>
                     </div>
-                    <p className="text-[11px] text-text-muted font-mono leading-none mt-0.5">Recruiter & Tech Assistant</p>
+                    <p className="text-[11px] text-text-muted font-mono leading-none mt-0.5">Portfolio assistant</p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-1">
                   <button
                     onClick={handleClearChat}
+                    disabled={loading}
                     aria-label="Clear conversation"
                     title="Clear Conversation"
-                    className="p-1.5 text-text-muted hover:text-accent rounded-md hover:bg-dark-bg transition-colors cursor-pointer"
+                    className="p-2.5 text-text-muted hover:text-accent rounded-md hover:bg-dark-bg transition-colors cursor-pointer"
                   >
                     <Trash2 size={14} />
                   </button>
@@ -436,13 +442,13 @@ export default memo(function AiAssistantDrawer({ isOpen, onClose, returnFocusRef
                   placeholder="Ask about Charan..."
                   aria-label="Ask Charan AI a question"
                   disabled={loading}
-                  className="flex-1 px-3 py-2 bg-dark-bg border border-dark-border focus:border-accent text-text-primary placeholder:text-text-muted text-xs font-mono rounded-lg focus:outline-hidden transition-colors"
+                  className="portfolio-field min-w-0 flex-1 px-3 py-3 text-text-primary placeholder:text-text-muted text-xs font-mono rounded-lg focus:outline-hidden transition-colors"
                 />
                 <button
                   type="submit"
                   aria-label="Send message"
                   disabled={!input.trim() || loading}
-                  className="px-3.5 py-2 bg-accent text-white font-mono text-xs rounded-lg hover:bg-accent/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-1 cursor-pointer font-bold"
+                  className="btn-primary"
                 >
                   <Send size={12} />
                   <span>Send</span>

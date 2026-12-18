@@ -15,6 +15,7 @@ export default memo(function Contact({ settings }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (loading) return
     setLoading(true)
     setStatus({ type: '', message: '' })
     try {
@@ -32,9 +33,8 @@ export default memo(function Contact({ settings }) {
   }
 
   return (
-    <section id="contact" className="py-16 px-4 relative" style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 600px' }}>
-      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-accent/5 to-transparent pointer-events-none" />
-      <div className="max-w-5xl mx-auto relative">
+    <section id="contact" className="portfolio-section">
+      <div className="portfolio-container">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -42,22 +42,17 @@ export default memo(function Contact({ settings }) {
           className="mb-10"
         >
           <p className="section-label">Contact</p>
-          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
-            <h2 className="section-title">Get In Touch</h2>
-            <div className="flex items-center gap-2 text-xs text-text-muted font-mono">
-              <span className="status-dot w-2 h-2 bg-accent rounded-full" />
-              <span>CONNECTION_ENDPOINT_ACTIVE</span>
-            </div>
-          </div>
+          <h2 className="section-title">Let's build something together.</h2>
+          <p className="section-subtitle">Have a project, opportunity, or question? Send me a message.</p>
         </motion.div>
 
-        <div className="grid lg:grid-cols-2 gap-12">
+        <div className="grid lg:grid-cols-[1.2fr_0.8fr] gap-5 lg:gap-8">
           <motion.div
             initial={{ opacity: 0, x: -20 }}
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
           >
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form onSubmit={handleSubmit} className="portfolio-card p-5 sm:p-8 space-y-6">
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="contact-name" className="block text-xs font-semibold uppercase tracking-widest text-text-muted mb-2">Name</label>
@@ -68,7 +63,7 @@ export default memo(function Contact({ settings }) {
                     maxLength={100}
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full px-4 py-3 bg-dark-surface border border-dark-border text-text-primary placeholder-text-muted focus:outline-none focus:border-accent transition-colors"
+                    className="w-full px-4 py-3 portfolio-field placeholder:text-text-muted"
                     placeholder="Your name"
                   />
                 </div>
@@ -81,7 +76,7 @@ export default memo(function Contact({ settings }) {
                     maxLength={254}
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full px-4 py-3 bg-dark-surface border border-dark-border text-text-primary placeholder-text-muted focus:outline-none focus:border-accent transition-colors"
+                    className="w-full px-4 py-3 portfolio-field placeholder:text-text-muted"
                     placeholder="your@email.com"
                   />
                 </div>
@@ -95,7 +90,7 @@ export default memo(function Contact({ settings }) {
                   maxLength={150}
                   value={formData.subject}
                   onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
-                  className="w-full px-4 py-3 bg-dark-surface border border-dark-border text-text-primary placeholder-text-muted focus:outline-none focus:border-accent transition-colors"
+                  className="w-full px-4 py-3 portfolio-field placeholder:text-text-muted"
                   placeholder="How can I help?"
                 />
               </div>
@@ -108,7 +103,7 @@ export default memo(function Contact({ settings }) {
                   rows={5}
                   value={formData.message}
                   onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                  className="w-full px-4 py-3 bg-dark-surface border border-dark-border text-text-primary placeholder-text-muted focus:outline-none focus:border-accent transition-colors resize-none"
+                  className="w-full px-4 py-3 portfolio-field placeholder:text-text-muted resize-none"
                   placeholder="Tell me about your project..."
                 />
               </div>
@@ -116,7 +111,7 @@ export default memo(function Contact({ settings }) {
                 <p
                   role={status.type === 'error' ? 'alert' : 'status'}
                   aria-live="polite"
-                  className={`text-sm ${status.type === 'success' ? 'text-accent-3' : 'text-accent-2'}`}
+                  className={`text-sm ${status.type === 'success' ? 'text-[var(--color-success)]' : 'text-[var(--color-error)]'}`}
                 >
                   {status.message}
                 </p>
@@ -131,7 +126,7 @@ export default memo(function Contact({ settings }) {
                 ) : (
                   <Send size={18} />
                 )}
-                Send Message
+                {loading ? "Sending…" : "Send Message"}
               </button>
             </form>
           </motion.div>
@@ -140,15 +135,15 @@ export default memo(function Contact({ settings }) {
             initial={{ opacity: 0, x: 20 }}
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
-            className="flex flex-col justify-center"
+            className="flex flex-col justify-center min-w-0"
           >
             <div className="space-y-6">
               <p className="text-text-secondary text-lg leading-relaxed">
                 I'm always interested in hearing about new projects and opportunities. Feel free to reach out!
               </p>
 
-              <div className="border border-dark-border bg-dark-surface p-6 flex items-center gap-4">
-                <div className="p-3 border border-dark-border bg-dark-bg">
+              {socialLinks.email && <div className="portfolio-card p-5 flex flex-wrap items-center gap-4">
+                <div className="portfolio-icon">
                   <Mail className="text-accent" size={24} />
                 </div>
                 <div>
@@ -156,18 +151,18 @@ export default memo(function Contact({ settings }) {
                   {socialLinks.email && (
                     <a
                       href={`mailto:${socialLinks.email}`}
-                      className="text-text-primary font-medium hover:text-accent transition-colors"
+                      className="text-text-primary font-medium hover:text-accent transition-colors break-all"
                     >
                       {socialLinks.email}
                     </a>
                   )}
                 </div>
-              </div>
+              </div>}
 
-               <div>
+               {Object.values(socialLinks).some(Boolean) && <div>
                  <h3 className="text-sm font-semibold uppercase tracking-widest text-text-muted mb-4">Connect with me</h3>
                  <SocialLinks links={socialLinks} />
-               </div>
+               </div>}
             </div>
           </motion.div>
         </div>

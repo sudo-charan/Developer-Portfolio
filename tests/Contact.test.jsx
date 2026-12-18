@@ -8,7 +8,9 @@ vi.mock('../src/firebase/services', () => ({ submitContactMessage: submit }))
 vi.mock('../src/components/SocialLinks', () => ({ default: () => null }))
 import Contact from '../src/pages/sections/Contact.jsx'
 
-beforeEach(() => submit.mockReset())
+beforeEach(() => {
+  submit.mockReset()
+})
 async function fillForm(user) {
   await user.type(screen.getByLabelText('Name'), 'Test User')
   await user.type(screen.getByLabelText('Email'), 'test@example.com')
