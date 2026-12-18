@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test'
 test('home, theme switch and blog navigation work', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
   const theme = page.getByRole('button', { name: 'Toggle theme' }).filter({ visible: true })
   await expect(theme).toBeVisible()
   await theme.click()

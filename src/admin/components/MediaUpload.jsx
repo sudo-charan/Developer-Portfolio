@@ -20,6 +20,7 @@ export default function MediaUpload({ kind = 'any', multiple = false, onUploaded
     <label className="block text-xs font-medium text-text-secondary">{label}
       <input ref={input} className="block max-w-full mt-2 text-sm" type="file" accept={kind === 'pdf' ? 'application/pdf' : kind === 'image' ? 'image/jpeg,image/png,image/webp,image/gif' : 'image/jpeg,image/png,image/webp,image/gif,application/pdf'} multiple={multiple} disabled={disabled || busy} onChange={upload}/>
     </label>
+    {kind === "image" && <p className="text-xs text-text-muted">Larger still images are optimized before upload when this reduces file size.</p>}
     {busy && <p role="status" className="text-sm">Uploading…</p>}
     {error && <p role="alert" className="text-accent-2 text-sm">{error}</p>}
   </div>

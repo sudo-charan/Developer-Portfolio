@@ -197,3 +197,12 @@ per-IP and per-instance budgets and data-only fallback reduce abuse and avoid fa
 The budgets are best-effort per serverless instance, not durable across instances. Configure a
 provider quota/budget and a distributed rate limiter or edge rate limit for stronger enforcement.
 Provider API credentials and live availability were not exercised by local tests.
+
+### Isolated backend and authenticated browser tests
+
+With Node 24, Java 25, and Playwright Chromium installed, run `npm run test:emulator`.
+It starts Auth, Firestore and Storage emulators for the fictitious project
+`demo-portfolio-e2e`, checks anonymous versus admin access and uploads, then exercises
+admin sign-in, project preview/create, project details and contact submission on desktop/mobile.
+The Vite emulator flag is restricted to development, localhost and the demo project; production
+builds cannot use it. No production credentials or data are involved.
