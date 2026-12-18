@@ -1,20 +1,11 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
-import { Calendar, Clock, Search, ArrowUpRight, Terminal } from 'lucide-react'
+import { Calendar, Clock, Search } from 'lucide-react'
 import { useBlogPosts } from '../hooks/useFirestore'
 import { formatFirestoreDate } from '../utils/format'
 import BlogCardSkeleton from '../components/blog/BlogCardSkeleton'
 import usePageMetadata, { SITE_ORIGIN } from '../hooks/usePageMetadata'
-
-function BlogCover({ post }) {
-  const [failed, setFailed] = useState(false)
-  return post.coverImage && !failed ? (
-    <img src={post.coverImage} alt={post.title} loading="lazy" decoding="async" onError={() => setFailed(true)} className="portfolio-media w-full aspect-video object-cover mb-5" />
-  ) : (
-    <div className="portfolio-media portfolio-media-fallback aspect-video mb-5" aria-hidden="true"><Terminal size={42} strokeWidth={1.2} /></div>
-  )
-}
 
 export default function Blog() {
   const { data: posts = [], loading, error } = useBlogPosts('published')
@@ -33,33 +24,32 @@ export default function Blog() {
     },
   })
 
-  const published = posts || []
-  const categories = ['all', ...new Set(published.map((p) => p.category).filter(Boolean))]
+  const categories = ['all', ...new Set(posts.map((p) => p.category).filter(Boolean))]
 
-  const filtered = published.filter((post) => {
+  const filtered = posts.filter((post) => {
     const matchesSearch = !search ||
       post.title?.toLowerCase().includes(search.toLowerCase()) ||
       post.excerpt?.toLowerCase().includes(search.toLowerCase())
-    const matchesCategory = !categories.includes(selectedCategory) || selectedCategory === 'all' || post.category === selectedCategory
+    const matchesCategory = selectedCategory === 'all' || post.category === selectedCategory
     return matchesSearch && matchesCategory
   })
 
   return (
-    <div className="min-h-screen bg-dark-bg pt-32 pb-20">
-      <div className="portfolio-container px-5 sm:px-8">
+    <div className="min-h-screen bg-dark-bg pt-24 pb-16">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-10"
+          className="mb-16 text-center"
         >
           <p className="section-label">Blog</p>
-          <h1 className="portfolio-blog-heading mb-5">Insights & Research</h1>
-          <p className="text-text-secondary text-lg max-w-2xl">
+          <h1 className="text-4xl md:text-5xl font-bold mb-4">Insights & Research</h1>
+          <p className="text-text-secondary text-lg max-w-2xl mx-auto">
             Thoughts on cybersecurity, AI, web development, and technology.
           </p>
         </motion.div>
 
-        <div className="portfolio-card flex flex-col sm:flex-row gap-4 mb-8 p-4">
+        <div className="flex flex-col sm:flex-row gap-4 mb-12">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" size={18} />
             <input
@@ -68,15 +58,15 @@ export default function Blog() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search posts..."
               aria-label="Search blog posts"
-              className="w-full pl-10 pr-4 py-3 portfolio-field placeholder:text-text-muted"
+              className="w-full pl-10 pr-4 py-3 bg-dark-surface border border-dark-border text-text-primary placeholder-text-muted focus:outline-none focus:border-accent transition-colors"
             />
           </div>
           <label htmlFor="category-filter" className="sr-only">Filter by category</label>
           <select
             id="category-filter"
-            value={categories.includes(selectedCategory) ? selectedCategory : "all"}
+            value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
-            className="px-4 py-3 portfolio-field"
+            className="px-4 py-3 bg-dark-surface border border-dark-border text-text-primary focus:outline-none focus:border-accent transition-colors"
           >
             {categories.map((cat) => (
               <option key={cat} value={cat}>
@@ -87,23 +77,23 @@ export default function Blog() {
         </div>
 
         {loading ? (
-          <div className="grid md:grid-cols-2 gap-5">
+          <div className="grid md:grid-cols-2 gap-px bg-dark-border">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="portfolio-card overflow-hidden p-2">
+              <div key={i} className="bg-dark-bg p-px">
                 <BlogCardSkeleton />
               </div>
             ))}
           </div>
         ) : error ? (
-          <div className="portfolio-empty">
+          <div className="text-center py-20 text-text-muted">
             Failed to load blog posts. Please try again later.
           </div>
         ) : filtered.length === 0 ? (
-          <div className="portfolio-empty">
+          <div className="text-center py-20 text-text-muted">
             No posts found.
           </div>
         ) : (
-          <div className="grid md:grid-cols-2 gap-5">
+          <div className="grid md:grid-cols-2 gap-px bg-dark-border">
             {filtered.map((post, index) => (
               <motion.article
                 key={post.id}
@@ -111,12 +101,20 @@ export default function Blog() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: index * 0.05 }}
-                className="portfolio-card group p-5 sm:p-6 flex flex-col"
+                className="group bg-dark-surface p-6 lg:p-8 hover:bg-dark-elevated transition-all duration-300"
               >
-                <BlogCover key={post.coverImage || post.id} post={post} />
-                <div className="flex flex-wrap items-center gap-3 mb-3">
+                {post.coverImage && (
+                   <img
+                     src={post.coverImage}
+                     alt={post.title}
+                     loading="lazy"
+                     decoding="async"
+                     className="w-full h-48 object-cover border border-dark-border mb-4"
+                   />
+                )}
+                <div className="flex items-center gap-3 mb-3">
                   {post.category && (
-                    <span className="portfolio-chip">
+                    <span className="px-2 py-1 text-xs font-medium border border-accent/30 text-accent">
                       {post.category}
                     </span>
                   )}
@@ -132,7 +130,7 @@ export default function Blog() {
                   )}
                 </div>
                 <Link to={`/blog/${post.id}`}>
-                  <h2 className="text-2xl font-bold mb-3 group-hover:text-accent transition-colors line-clamp-2">
+                  <h2 className="text-xl font-bold mb-2 group-hover:text-accent transition-colors line-clamp-2">
                     {post.title}
                   </h2>
                 </Link>
@@ -141,9 +139,9 @@ export default function Blog() {
                 </p>
                 <Link
                   to={`/blog/${post.id}`}
-                  className="mt-auto flex items-center gap-2 text-accent text-sm font-medium hover:underline"
+                  className="text-accent text-sm font-medium hover:underline"
                 >
-                  Read more <ArrowUpRight size={15} />
+                  Read more →
                 </Link>
               </motion.article>
             ))}
