@@ -1,3 +1,4 @@
+import { trackPortfolioEvent } from '../../services/portfolioAnalytics'
 import { memo, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
@@ -153,10 +154,10 @@ export default memo(function Projects({ projects }) {
                     )}
                     {isGuardGPT && <GuardGPTWorkflow />}
                     <div className="flex items-center flex-wrap gap-4 mt-8">
-                      <Link className="text-accent text-sm font-mono hover:underline" to={"/projects/" + encodeURIComponent(project.id)}>View details</Link>
+                      <Link className="text-accent text-sm font-mono hover:underline" to={"/projects/" + encodeURIComponent(project.id)} onClick={() => trackPortfolioEvent("project_detail_click", project.id)}>View details</Link>
                       {project.github && (
                         <a
-                          href={project.github}
+                          href={project.github} onClick={() => trackPortfolioEvent("project_source_click", project.id)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="flex items-center gap-2 text-sm font-mono text-text-secondary hover:text-accent transition-colors"
@@ -167,7 +168,7 @@ export default memo(function Projects({ projects }) {
                       )}
                       {project.demo && (
                         <a
-                          href={project.demo}
+                          href={project.demo} onClick={() => trackPortfolioEvent("project_demo_click", project.id)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="flex items-center gap-2 text-sm font-mono text-text-secondary hover:text-accent transition-colors"
@@ -232,10 +233,10 @@ export default memo(function Projects({ projects }) {
                     </div>
                   )}
                   <div className="flex items-center flex-wrap gap-4">
-                    <Link className="text-accent text-xs font-mono hover:underline" to={"/projects/" + encodeURIComponent(project.id)}>View details</Link>
+                    <Link className="text-accent text-xs font-mono hover:underline" to={"/projects/" + encodeURIComponent(project.id)} onClick={() => trackPortfolioEvent("project_detail_click", project.id)}>View details</Link>
                     {project.github && (
                       <a
-                        href={project.github}
+                        href={project.github} onClick={() => trackPortfolioEvent("project_source_click", project.id)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-text-secondary hover:text-accent transition-colors flex items-center gap-1 text-xs font-mono"
@@ -246,7 +247,7 @@ export default memo(function Projects({ projects }) {
                     )}
                     {project.demo && (
                       <a
-                        href={project.demo}
+                        href={project.demo} onClick={() => trackPortfolioEvent("project_demo_click", project.id)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-text-secondary hover:text-accent transition-colors flex items-center gap-1 text-xs font-mono"

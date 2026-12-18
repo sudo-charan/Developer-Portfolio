@@ -1,3 +1,6 @@
+import SystemStatus from '../components/SystemStatus'
+import PortfolioAnalytics from '../components/PortfolioAnalytics'
+import LinkHealth from '../components/LinkHealth'
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -281,6 +284,11 @@ export default function AdminDashboardIndex() {
             </div>
           </button>
         </div>
+      </div>
+      <div className="grid gap-6 lg:grid-cols-2 mt-6">
+        <PortfolioAnalytics />
+        <SystemStatus />
+        <LinkHealth />
       </div>
     </div>
   )

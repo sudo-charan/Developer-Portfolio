@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { motion } from 'framer-motion'
 import { RefreshCw } from 'lucide-react'
+import { withTimeout } from '../../firebase/errors'
+import { checkMediaStorage } from '../../firebase/mediaServices'
 import app, { db, auth } from '../../firebase/config'
 import StatusIndicator from '../components/StatusIndicator'
 
@@ -10,9 +12,9 @@ const FIRESTORE_CHECK_DOC = 'general'
 async function checkFirestore() {
   if (!db) return { status: 'error', value: 'NOT INITIALIZED' }
   try {
-    const { doc, getDoc } = await import('@firebase/firestore')
+    const { doc, getDocFromServer } = await import('@firebase/firestore')
     const docRef = doc(db, FIRESTORE_CHECK_COLLECTION, FIRESTORE_CHECK_DOC)
-    await getDoc(docRef)
+    await withTimeout(getDocFromServer(docRef), 10000)
     return { status: 'online', value: 'CONNECTED' }
   } catch (err) {
     console.error('[SystemStatus] Firestore check failed:', err)
@@ -23,12 +25,11 @@ async function checkFirestore() {
 async function checkStorage() {
   if (!app) return { status: 'error', value: 'NOT INITIALIZED' }
   try {
-    const { getStorage } = await import('@firebase/storage')
-    getStorage(app)
+    await withTimeout(checkMediaStorage(), 10000)
     return { status: 'online', value: 'AVAILABLE' }
   } catch (err) {
     console.error('[SystemStatus] Storage check failed:', err)
-    return { status: 'warning', value: 'NOT CONFIGURED (Spark plan)' }
+    return { status: 'warning', value: 'UNAVAILABLE / PERMISSION REQUIRED' }
   }
 }
 
@@ -61,6 +62,7 @@ export default function SystemStatus() {
   }, [])
 
   useEffect(() => {
+    isMountedRef.current = true
     runChecks()
     return () => {
       isMountedRef.current = false

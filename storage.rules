@@ -22,9 +22,18 @@ service firebase.storage {
     // Admin operations: upload, update, delete
     // Only authenticated admins can write/delete
     // Content-type and size validation are enforced server-side
+    match /portfolioMedia/{filename} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isWithinSizeLimit() && (hasValidImageType() || request.resource.contentType == "application/pdf");
+      allow delete: if isAdmin();
+    }
+
     match /{allPaths=**} {
-      allow read: if true;
-      allow create, update, delete: if isAdmin()
+      allow get: if true;
+      allow list: if isAdmin();
+      allow delete: if isAdmin();
+      allow create, update: if isAdmin()
                                    && hasValidImageType()
                                    && isWithinSizeLimit();
     }

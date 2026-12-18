@@ -3,11 +3,13 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Plus, Edit2, Trash2, X, GripVertical } from 'lucide-react'
 import { SkeletonTable } from './Skeletons'
 import { useAdminCache } from '../hooks/useAdminCache'
+import MediaUpload from './MediaUpload'
+import MarkdownRenderer from '../../components/blog/MarkdownRenderer'
 import ReorderModal from './ReorderModal'
 
 const CACHE_TTL = 60 * 1000
 
-export default function GenericCRUD({ title, fields, fetcher, adder, updater, remover, cacheKey, titleField, subtitleField, renderItem, reorderer, groupBy }) {
+export default function GenericCRUD({ title, fields, fetcher, adder, updater, remover, cacheKey, titleField, subtitleField, renderItem, reorderer, groupBy, preview = false }) {
   const { get, set: setItem, clear: clearCache } = useAdminCache()
   const [items, setItems] = useState(() => {
     if (cacheKey) {
@@ -30,6 +32,8 @@ export default function GenericCRUD({ title, fields, fetcher, adder, updater, re
   const [showForm, setShowForm] = useState(false)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [previewOpen, setPreviewOpen] = useState(false)
   const [reorderOpen, setReorderOpen] = useState(false)
   const [filter, setFilter] = useState('all')
   const isMountedRef = useRef(true)
@@ -107,6 +111,7 @@ export default function GenericCRUD({ title, fields, fetcher, adder, updater, re
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (uploading) return
     setError('')
     setSaving(true)
     try {
@@ -125,6 +130,7 @@ export default function GenericCRUD({ title, fields, fetcher, adder, updater, re
       }
       if (cacheKey) clearCache(cacheKey)
       setShowForm(false)
+      setPreviewOpen(false)
       setEditing(null)
       setFormData({})
       loadItems()
@@ -180,6 +186,7 @@ export default function GenericCRUD({ title, fields, fetcher, adder, updater, re
     setEditing(null)
     setFormData({})
     setShowForm(false)
+    setPreviewOpen(false)
     setError('')
   }
 
@@ -267,9 +274,17 @@ export default function GenericCRUD({ title, fields, fetcher, adder, updater, re
             <form onSubmit={handleSubmit} className="space-y-4">
               {fields.map((field) => (
                 <div key={field.name}>
-                  <label className="block text-xs font-semibold uppercase tracking-widest text-text-muted mb-1">{field.label}</label>
-                  {field.type === 'textarea' ? (
+                  <label htmlFor={'crud-' + field.name} className="block text-xs font-semibold uppercase tracking-widest text-text-muted mb-1">{field.label}</label>
+                  {field.type === 'images' ? (
+                    <div className="space-y-3">
+                      <MediaUpload kind="image" multiple disabled={uploading || saving} onBusy={setUploading} onUploaded={files => setFormData(previous => ({ ...previous, [field.name]: [...(previous[field.name] || []), ...files.map(f => f.url)].slice(0, 12) }))}/>
+                      {(formData[field.name] || []).map((url, i) => <div key={url + i} className="flex gap-3 items-center"><img src={url} alt={'Screenshot ' + (i+1)} className="w-24 h-16 object-contain"/><button type="button" className="text-accent-2" onClick={() => setFormData(previous => ({ ...previous, [field.name]: previous[field.name].filter((_, index) => index !== i) }))}>Remove screenshot</button></div>)}
+                    </div>
+                  ) : field.type === 'image' ? (
+                    <div className="space-y-2"><input id={'crud-' + field.name} type="url" className="w-full px-4 py-2 bg-dark-bg border border-dark-border" value={formData[field.name] || ''} onChange={e => setFormData(previous => ({ ...previous, [field.name]: e.target.value }))}/><MediaUpload kind="image" disabled={uploading || saving} onBusy={setUploading} onUploaded={files => setFormData(previous => ({ ...previous, [field.name]: files[0].url }))}/></div>
+                  ) : field.type === 'textarea' ? (
                     <textarea
+                      id={'crud-' + field.name}
                       value={formData[field.name] || ''}
                       onChange={(e) => setFormData({ ...formData, [field.name]: e.target.value })}
                       className="w-full px-4 py-2 bg-dark-bg border border-dark-border text-text-primary focus:outline-none focus:border-accent transition-colors"
@@ -279,6 +294,7 @@ export default function GenericCRUD({ title, fields, fetcher, adder, updater, re
                   ) : field.type === 'checkbox' ? (
                     <label className="flex items-center gap-2 text-sm text-text-secondary cursor-pointer">
                       <input
+                        id={'crud-' + field.name}
                         type="checkbox"
                         checked={!!formData[field.name]}
                         onChange={(e) => setFormData({ ...formData, [field.name]: e.target.checked })}
@@ -288,6 +304,7 @@ export default function GenericCRUD({ title, fields, fetcher, adder, updater, re
                     </label>
                   ) : field.type === 'select' ? (
                     <select
+                      id={'crud-' + field.name}
                       value={formData[field.name] || ''}
                       onChange={(e) => setFormData({ ...formData, [field.name]: e.target.value })}
                       className="w-full px-4 py-2 bg-dark-bg border border-dark-border text-text-primary focus:outline-none focus:border-accent transition-colors"
@@ -301,6 +318,7 @@ export default function GenericCRUD({ title, fields, fetcher, adder, updater, re
                   ) : (
                     <div>
                       <input
+                        id={'crud-' + field.name}
                         type={field.type || 'text'}
                         value={formData[field.name] || ''}
                         onChange={(e) => setFormData({ ...formData, [field.name]: e.target.value })}
@@ -319,8 +337,10 @@ export default function GenericCRUD({ title, fields, fetcher, adder, updater, re
                   )}
                 </div>
               ))}
+              {preview && <button type="button" onClick={() => setPreviewOpen(value => !value)} className="btn-secondary">{previewOpen ? "Close preview" : "Preview before publishing"}</button>}
+              {previewOpen && <article className="border border-dark-border p-5"><h2 className="section-title">{formData.name}</h2><p className="text-text-secondary">{formData.description}</p>{formData.caseStudy && <MarkdownRenderer content={formData.caseStudy}/>}</article>}
               <div className="flex gap-3">
-                <button type="submit" className="btn-primary" disabled={saving}>
+                <button type="submit" className="btn-primary" disabled={saving || uploading}>
                   {saving ? 'Saving...' : editing ? 'Update' : 'Create'}
                 </button>
                 <button type="button" onClick={resetForm} className="btn-secondary" disabled={saving}>

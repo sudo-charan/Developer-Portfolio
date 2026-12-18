@@ -12,7 +12,7 @@ service cloud.firestore {
       allow create: if isAdmin()
         && request.resource.data.keys().hasOnly([
           'name', 'description', 'github', 'demo', 'image',
-         'tags', 'status', 'featured', 'createdAt', 'updatedAt', 'id', 'order'
+         'tags', 'status', 'featured', 'createdAt', 'updatedAt', 'id', 'order', 'caseStudy', 'images'
        ])
         && request.resource.data.keys().hasAll(['name', 'description'])
         && (!('name' in request.resource.data) || request.resource.data.name is string)
@@ -20,6 +20,8 @@ service cloud.firestore {
         && (!('github' in request.resource.data) || request.resource.data.github is string)
         && (!('demo' in request.resource.data) || request.resource.data.demo is string)
         && (!('image' in request.resource.data) || request.resource.data.image is string)
+        && (!('caseStudy' in request.resource.data) || (request.resource.data.caseStudy is string && request.resource.data.caseStudy.size() <= 50000))
+        && (!('images' in request.resource.data) || (request.resource.data.images is list && request.resource.data.images.size() <= 12))
         && (!('tags' in request.resource.data) || request.resource.data.tags is string)
         && (!('status' in request.resource.data) || request.resource.data.status is string)
         && (!('featured' in request.resource.data) || request.resource.data.featured is bool)
@@ -33,13 +35,15 @@ service cloud.firestore {
         // already contains all its legitimate fields.
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'name', 'description', 'github', 'demo', 'image',
-          'tags', 'status', 'featured', 'createdAt', 'updatedAt', 'id', 'order'
+          'tags', 'status', 'featured', 'createdAt', 'updatedAt', 'id', 'order', 'caseStudy', 'images'
         ])
         && (!('name' in request.resource.data) || request.resource.data.name is string)
         && (!('description' in request.resource.data) || request.resource.data.description is string)
         && (!('github' in request.resource.data) || request.resource.data.github is string)
         && (!('demo' in request.resource.data) || request.resource.data.demo is string)
         && (!('image' in request.resource.data) || request.resource.data.image is string)
+        && (!('caseStudy' in request.resource.data) || (request.resource.data.caseStudy is string && request.resource.data.caseStudy.size() <= 50000))
+        && (!('images' in request.resource.data) || (request.resource.data.images is list && request.resource.data.images.size() <= 12))
         && (!('tags' in request.resource.data) || request.resource.data.tags is string)
         && (!('status' in request.resource.data) || request.resource.data.status is string)
         && (!('featured' in request.resource.data) || request.resource.data.featured is bool)
@@ -237,12 +241,13 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if isAdmin()
         && request.resource.data.keys().hasOnly([
-          'hero', 'about', 'socialLinks', 'resumeUrl', 'updatedAt'
+          'hero', 'about', 'socialLinks', 'resumeUrl', 'updatedAt', 'sections'
         ])
         && (!('hero' in request.resource.data) || request.resource.data.hero is map)
         && (!('about' in request.resource.data) || request.resource.data.about is map)
         && (!('socialLinks' in request.resource.data) || request.resource.data.socialLinks is map)
         && (!('resumeUrl' in request.resource.data) || request.resource.data.resumeUrl is string)
+        && (!('sections' in request.resource.data) || (request.resource.data.sections is list && request.resource.data.sections.size() <= 9))
         && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is timestamp);
       allow delete: if isAdmin();
     }

@@ -173,3 +173,16 @@ duplicate-submit protection, a honeypot, and a cooldown. Client checks are not a
 rate limit: enable Firebase App Check enforcement after validating legitimate traffic, or move
 contact writes to a rate-limited trusted server endpoint before disabling direct client writes.
 Deploy security rules deliberately after emulator validation; source changes do not deploy rules.
+
+### Admin extensions
+
+Deploy the updated Firestore and Storage rules before using case studies, gallery uploads,
+section configuration and PDF resume uploads. The media library uses the existing Firebase
+Storage bucket under `portfolioMedia/` (Storage must be enabled and may require billing).
+Existing image URLs remain supported; uploads remain private-write/public-read.
+Content backup downloads versioned JSON and restores up to 400 documents atomically by merging
+matching IDs. It does not contain messages, credentials, activity history, or binary media;
+download a new backup before restoring, and protect backups that include unpublished drafts.
+Custom Vercel Analytics events contain only event names and optional project IDs; metrics require
+custom-event support on the deployment. Browser link checks report CORS failures as unverified,
+not proven broken. No live backend changes are performed by these commits.
