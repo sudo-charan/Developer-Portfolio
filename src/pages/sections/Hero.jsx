@@ -1,7 +1,9 @@
+import { trackPortfolioEvent } from '../../services/portfolioAnalytics'
 import { memo } from 'react'
 import { motion } from 'framer-motion'
 import { Download } from 'lucide-react'
 import BackgroundFX from '../../components/BackgroundFX'
+import { sectionVisible } from '../../domain/sections'
 import SocialLinks from '../../components/SocialLinks'
 
 export default memo(function Hero({ content, resumeUrl, settings }) {
@@ -18,7 +20,7 @@ export default memo(function Hero({ content, resumeUrl, settings }) {
   }
 
   return (
-    <section id="home" className="relative min-h-screen flex items-center justify-center">
+    <section id="home" className="relative min-h-[100svh] pt-24 pb-24 flex items-center justify-center">
       <BackgroundFX />
       <div className="cinematic-vignette" />
 
@@ -46,7 +48,7 @@ export default memo(function Hero({ content, resumeUrl, settings }) {
           animate="visible"
           custom={0.45}
           variants={entranceVariants}
-          className="text-5xl md:text-7xl lg:text-8xl font-bold mb-6 tracking-tight"
+          className="text-4xl sm:text-5xl md:text-7xl lg:text-8xl font-bold mb-6 tracking-tight"
         >
           {heroData.name || 'Charanraj M'}
         </motion.h1>
@@ -79,25 +81,25 @@ export default memo(function Hero({ content, resumeUrl, settings }) {
           variants={entranceVariants}
           className="flex flex-col sm:flex-row items-center justify-center gap-4"
         >
-          <a href="#projects" className="btn-primary">
+          {sectionVisible(settings?.sections, "projects") && <a href="#projects" className="btn-primary">
             View My Work
-          </a>
+          </a>}
           {resumeUrl && (
-            <a href={resumeUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary flex items-center gap-2">
+            <a href={resumeUrl} onClick={() => trackPortfolioEvent("resume_click")} target="_blank" rel="noopener noreferrer" className="btn-secondary flex items-center gap-2">
               <Download size={18} />
               Download Resume
             </a>
           )}
-          <a href="#contact" className="btn-secondary">
+          {sectionVisible(settings?.sections, "contact") && <a href="#contact" className="btn-secondary">
             Get In Touch
-          </a>
+          </a>}
         </motion.div>
 
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 1.05, duration: 0.6, ease: [0.25, 0.4, 0.25, 1] }}
-          className="mt-16"
+          className="mt-8 sm:mt-16"
         >
           <div className="flex items-center justify-center gap-6 text-text-muted">
             <SocialLinks links={socialLinks} />
@@ -105,7 +107,7 @@ export default memo(function Hero({ content, resumeUrl, settings }) {
         </motion.div>
       </div>
 
-      <div className="absolute bottom-8 left-0 right-0 flex justify-center">
+      {sectionVisible(settings?.sections, "how-i-work") && <div className="absolute bottom-3 sm:bottom-8 left-0 right-0 flex justify-center">
         <motion.a
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -129,7 +131,7 @@ export default memo(function Hero({ content, resumeUrl, settings }) {
             <path d="m6 9 6 6 6-6" />
           </svg>
         </motion.a>
-      </div>
+      </div>}
     </section>
   )
 })

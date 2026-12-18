@@ -10,6 +10,7 @@ const fields = [
 export default function SkillsPage() {
   return (
     <GenericCRUD
+      collectionName="skills"
       title="Skills"
       fields={fields}
       fetcher={getSkills}

@@ -6,7 +6,7 @@ Modern, dark-themed personal portfolio website built with React, Vite, Tailwind 
 
 - **Responsive design** — Mobile-first layout with Tailwind CSS
 - **Dark theme** — Full dark mode with smooth transitions via Tailwind CSS 4
-- **"Ask Charan AI" Assistant** — Interactive cyberpunk floating drawer AI agent for recruiters and tech leads powered by a Vercel Serverless Function (`/api/ask-charan`) using server-only `GEMINI_API_KEY` / `OPENAI_API_KEY` with Firestore as source of truth and client fallback
+- **"Ask Charan AI" Assistant** — Interactive cyberpunk floating drawer AI agent for recruiters and tech leads powered by a Vercel Serverless Function (`/api/ask-charan`) using server-only `GEMINI_API_KEY` / `OPENAI_API_KEY` with Firestore as source of truth and a grounded local fallback
 - **Admin dashboard** — Full CRUD management for projects, skills, experience, education, certificates, blog posts, and contact messages, with an admin-only recent activity history
 - **Firebase backend** — Real-time data with Firestore, authentication with Firebase Auth, and file storage with Firebase Storage
 - **Blog** — Markdown content management with draft preview, publish/unpublish, and scheduled publishing
@@ -113,7 +113,7 @@ To cancel a scheduled post, change its status to Draft in the admin blog editor.
 
 The public contact form writes through the Firebase client SDK and does not require a Firebase service-account secret or Vercel environment variable. Firestore rules allow unauthenticated creates only for validated contact-message fields; public reads, updates, and deletes remain denied. Deploy the Firestore rules before using the form.
 
-The AI assistant uses the serverless `/api/ask-charan` route. Configure its server-only API keys in Vercel. That endpoint limits request size and conversation history and applies a best-effort in-memory limit of 12 requests per IP per 10 minutes; in-memory limits can reset across serverless instances or cold starts.
+The AI assistant uses the serverless `/api/ask-charan` route. Configure its server-only API keys in Vercel. That endpoint limits request size and conversation history and applies a best-effort in-memory limit of 8 requests per IP and 60 total per warm instance per 10 minutes; in-memory limits can reset across serverless instances or cold starts.
 
 ## Firebase Security
 
@@ -173,3 +173,73 @@ duplicate-submit protection, a honeypot, and a cooldown. Client checks are not a
 rate limit: enable Firebase App Check enforcement after validating legitimate traffic, or move
 contact writes to a rate-limited trusted server endpoint before disabling direct client writes.
 Deploy security rules deliberately after emulator validation; source changes do not deploy rules.
+
+### Admin extensions
+
+Deploy the updated Firestore and Storage rules before using case studies, gallery uploads,
+section configuration and PDF resume uploads. The media library uses the existing Firebase
+Storage bucket under `portfolioMedia/` (Storage must be enabled and may require billing).
+Existing image URLs remain supported; uploads remain private-write/public-read.
+Content backup downloads versioned JSON and restores up to 400 documents atomically by merging
+matching IDs. It does not contain messages, credentials, activity history, or binary media;
+download a new backup before restoring, and protect backups that include unpublished drafts.
+Custom Vercel Analytics events contain only event names and optional project IDs; metrics require
+custom-event support on the deployment. Browser link checks report CORS failures as unverified,
+not proven broken. No live backend changes are performed by these commits.
+
+### Ask Charan AI configuration
+
+Set server-only `GEMINI_API_KEY` / `OPENAI_API_KEY` and optionally `GEMINI_MODEL` /
+`OPENAI_MODEL` in the deployment. No provider call is made without a configured key.
+The server reads public Firestore data with a 60-second successful-context cache; client-provided
+profile claims are never used as authoritative server context. Timeouts, capped input/output,
+per-IP and per-instance budgets and data-only fallback reduce abuse and avoid fabricated defaults.
+The budgets are best-effort per serverless instance, not durable across instances. Configure a
+provider quota/budget and a distributed rate limiter or edge rate limit for stronger enforcement.
+Provider API credentials and live availability were not exercised by local tests.
+
+### Isolated backend and authenticated browser tests
+
+With Node 24, Java 25, and Playwright Chromium installed, run `npm run test:emulator`.
+It starts Auth, Firestore and Storage emulators for the fictitious project
+`demo-portfolio-e2e`, checks anonymous versus admin access and uploads, then exercises
+admin sign-in, project preview/create, project details and contact submission on desktop/mobile.
+The Vite emulator flag is restricted to development, localhost and the demo project; production
+builds cannot use it. No production credentials or data are involved.
+
+### Admin workspace v2
+
+The admin workspace adds:
+- Private content drafts for the six generic CRUD collections; blog drafts continue
+  to use the existing blog workflow. Draft payloads and historical snapshots are
+  stored in admin-only Firestore collections. Publication and draft removal are
+  atomic; draft edits detect intervening changes to an existing record.
+- Content history saves the previous document on ordinary audited content
+  updates/deletes, and restoring a revision creates another pre-restore snapshot.
+  It begins with new edits after deployment. Bulk reorder, backup restores and
+  legacy scheduler writes do not create per-document versions.
+- A new project draft can be scheduled through the draft list. Deploy the
+  separate `publishScheduledProjectDrafts` function to enable background
+  publication; it uses an allowlisted project schema and a transaction. Billing
+  and Cloud Scheduler are required, just as for the existing blog scheduler.
+  Existing project draft edits and other collections are manually published.
+- Search loads up to 200 records per collection for the current admin page and
+  does not persist a local search index. Media organization changes display
+  metadata, not Storage paths; scans search content, drafts and historical
+  snapshots and report possible references without deleting media.
+- Notifications are in-app: unread messages, live checks and on-demand link
+  review. Account security shows the current Firebase session and best-effort
+  records from successful admin logins; global session revocation is not included.
+- Dashboard contact trends derive from actual Firestore messages. Visitor and
+  project analytics still depend on Vercel; the dashboard optionally imports a
+  manually prepared aggregate JSON report (shown only on that page).
+- Draft text is private, but uploaded asset URLs use the existing public-readable
+  portfolio media bucket; don't upload confidential material to it. History,
+  drafts and other private workspace data are excluded from the public data
+  backup; keep separate secure backups if needed.
+
+Deploy updated Firestore rules before deploying the admin UI.
+If using scheduled projects, deploy the new function with
+`firebase deploy --only functions:publishScheduledProjectDrafts`. Deploy the
+existing blog scheduler separately if needed. The new scheduler has no composite
+index requirement. Review production billing and permissions first.

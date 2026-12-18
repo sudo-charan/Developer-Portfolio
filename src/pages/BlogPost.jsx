@@ -9,7 +9,7 @@ import usePageMetadata, { SITE_ORIGIN, toIsoDate } from '../hooks/usePageMetadat
 
 export default function BlogPost() {
   const { id } = useParams()
-  const { data: post, loading, error } = useBlogPost(id)
+  const { data: post, loading, error, retry } = useBlogPost(id)
   const description = post?.excerpt || post?.content?.replace(/[#*_`[\]()]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160) ||
     'Read articles and research notes on cybersecurity, AI, web development, and technology by Charanraj M.'
   const publishedAt = toIsoDate(post?.publishedAt)
@@ -43,7 +43,8 @@ export default function BlogPost() {
   if (error || !post || post.status !== 'published') {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-dark-bg">
-        <h1 className="text-2xl font-bold mb-4">Post not found</h1>
+        <h1 className="text-2xl font-bold mb-4">{error ? "Unable to load post" : "Post not found"}</h1>
+        {error && <button className="btn-secondary mb-4" onClick={retry}>Retry</button>}
         <p className="text-text-muted mb-4 text-sm">This post may have been removed or is no longer available.</p>
         <Link to="/blog" className="text-accent hover:underline">← Back to blog</Link>
       </div>

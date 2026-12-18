@@ -11,6 +11,7 @@ const fields = [
 export default function CurrentWorkPage() {
   return (
     <GenericCRUD
+      collectionName="currentWork"
       title="Current Work"
       fields={fields}
       fetcher={getCurrentWork}

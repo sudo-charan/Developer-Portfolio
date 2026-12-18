@@ -1,3 +1,6 @@
+import SystemStatus from '../components/SystemStatus'
+import PortfolioAnalytics from '../components/PortfolioAnalytics'
+import LinkHealth from '../components/LinkHealth'
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -45,6 +48,7 @@ export default function AdminDashboardIndex() {
     }
     return null
   })
+  const [analyticsMessages,setAnalyticsMessages] = useState(null)
   const [activity, setActivity] = useState([])
   const [activityLoading, setActivityLoading] = useState(true)
   const [activityError, setActivityError] = useState('')
@@ -70,6 +74,7 @@ export default function AdminDashboardIndex() {
   useEffect(() => {
     const cached = get(CACHE_KEY)
     if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+      getContactMessages().then(setAnalyticsMessages).catch(()=>setAnalyticsMessages(null))
       return
     }
     const loadCounts = async () => {
@@ -95,6 +100,7 @@ export default function AdminDashboardIndex() {
           BlogPosts: blogPosts.length,
           Messages: messages.length,
         }
+        setAnalyticsMessages(results[7].status === 'fulfilled' ? messages : null)
         setCounts(data)
         const now = Date.now()
         setUpdatedAt(now)
@@ -125,6 +131,8 @@ export default function AdminDashboardIndex() {
   }
 
   const activityVerb = {
+    signed_in: 'Signed in',
+    restored: 'Restored',
     created: 'Created',
     updated: 'Updated',
     deleted: 'Deleted',
@@ -188,7 +196,7 @@ export default function AdminDashboardIndex() {
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-accent"></span>
             </span>
-            SYSTEM ONLINE
+            ADMIN SESSION ACTIVE
           </div>
           <div>Updated: {formatTime(updatedAt)}</div>
           <div>Admin: {auth?.currentUser?.email || 'authenticated'}</div>
@@ -239,7 +247,7 @@ export default function AdminDashboardIndex() {
             ) : activity.map((item) => {
               const verb = activityVerb[item.action] || 'Updated'
               const noun = activityCollection[item.collection] || item.collection
-              const description = item.action === 'message_status_changed'
+              const description = ['message_status_changed','signed_in'].includes(item.action)
                 ? item.label
                 : `${verb} ${noun}: ${item.label}`
               return (
@@ -281,6 +289,11 @@ export default function AdminDashboardIndex() {
             </div>
           </button>
         </div>
+      </div>
+      <div className="grid gap-6 lg:grid-cols-2 mt-6">
+        <PortfolioAnalytics messages={analyticsMessages}/>
+        <SystemStatus />
+        <LinkHealth />
       </div>
     </div>
   )

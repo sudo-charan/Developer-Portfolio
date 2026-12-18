@@ -14,6 +14,7 @@ const fields = [
 export default function ExperiencePage() {
   return (
     <GenericCRUD
+      collectionName="experience"
       title="Experience"
       fields={fields}
       fetcher={getExperience}

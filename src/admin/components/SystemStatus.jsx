@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { motion } from 'framer-motion'
 import { RefreshCw } from 'lucide-react'
+import { withTimeout } from '../../firebase/errors'
+import { checkMediaStorage } from '../../firebase/mediaServices'
 import app, { db, auth } from '../../firebase/config'
 import StatusIndicator from '../components/StatusIndicator'
 
@@ -10,9 +12,9 @@ const FIRESTORE_CHECK_DOC = 'general'
 async function checkFirestore() {
   if (!db) return { status: 'error', value: 'NOT INITIALIZED' }
   try {
-    const { doc, getDoc } = await import('@firebase/firestore')
+    const { doc, getDocFromServer } = await import('@firebase/firestore')
     const docRef = doc(db, FIRESTORE_CHECK_COLLECTION, FIRESTORE_CHECK_DOC)
-    await getDoc(docRef)
+    await withTimeout(getDocFromServer(docRef), 10000)
     return { status: 'online', value: 'CONNECTED' }
   } catch (err) {
     console.error('[SystemStatus] Firestore check failed:', err)
@@ -23,16 +25,15 @@ async function checkFirestore() {
 async function checkStorage() {
   if (!app) return { status: 'error', value: 'NOT INITIALIZED' }
   try {
-    const { getStorage } = await import('@firebase/storage')
-    getStorage(app)
+    await withTimeout(checkMediaStorage(), 10000)
     return { status: 'online', value: 'AVAILABLE' }
   } catch (err) {
     console.error('[SystemStatus] Storage check failed:', err)
-    return { status: 'warning', value: 'NOT CONFIGURED (Spark plan)' }
+    return { status: 'warning', value: 'UNAVAILABLE / PERMISSION REQUIRED' }
   }
 }
 
-export default function SystemStatus() {
+export default function SystemStatus({ onResult }) {
   const [status, setStatus] = useState({
     firebase: { status: 'loading', value: 'CHECKING' },
     firestore: { status: 'loading', value: 'CHECKING' },
@@ -46,21 +47,24 @@ export default function SystemStatus() {
   const runChecks = useCallback(async () => {
     if (!isMountedRef.current) return
     const firebaseStatus = db ? { status: 'online', value: 'INITIALIZED' } : { status: 'error', value: 'NOT INITIALIZED' }
-    const authStatus = auth ? { status: 'online', value: 'ACTIVE' } : { status: 'error', value: 'NOT INITIALIZED' }
+    const authStatus = auth?.currentUser ? { status: 'online', value: 'SIGNED IN' } : { status: 'error', value: 'NO ACTIVE SESSION' }
     const [firestoreStatus, storageStatus] = await Promise.all([checkFirestore(), checkStorage()])
 
     if (isMountedRef.current) {
-      setStatus({
+      const result = {
         firebase: firebaseStatus,
         firestore: firestoreStatus,
         auth: authStatus,
         storage: storageStatus,
         website: { status: 'online', value: 'ONLINE' },
-      })
+      }
+      setStatus(result)
+      onResult?.(result)
     }
-  }, [])
+  }, [onResult])
 
   useEffect(() => {
+    isMountedRef.current = true
     runChecks()
     return () => {
       isMountedRef.current = false

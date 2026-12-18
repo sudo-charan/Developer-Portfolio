@@ -5,6 +5,8 @@ import Hero from './sections/Hero'
 import About from './sections/About'
 import HowIWork from './sections/HowIWork'
 import Footer from '../components/Footer'
+import { normalizeSections } from '../domain/sections'
+import SectionState, { SectionSkeleton } from '../components/SectionState'
 import usePageMetadata, { SITE_ORIGIN } from '../hooks/usePageMetadata'
 
 const Projects = lazy(() => import('./sections/Projects'))
@@ -15,19 +17,15 @@ const Certificates = lazy(() => import('./sections/Certificates'))
 const CurrentWork = lazy(() => import('./sections/CurrentWork'))
 const Contact = lazy(() => import('./sections/Contact'))
 
-function SectionSkeleton() {
-  return <div className="py-24 px-4"><div className="max-w-6xl mx-auto" /></div>
-}
-
 export default function Home() {
   const { data: siteContent } = useSiteContent()
   const { settings } = useOutletContext() || {}
-  const { data: projects, loading: projectsLoading } = useProjects()
-  const { data: skills, loading: skillsLoading } = useSkills({ defer: 100 })
-  const { data: experience, loading: expLoading } = useExperience({ defer: 150 })
-  const { data: education, loading: eduLoading } = useEducation({ defer: 200 })
-  const { data: certificates, loading: certLoading } = useCertificates({ defer: 250 })
-  const { data: currentWork, loading: workLoading } = useCurrentWork({ defer: 300 })
+  const projects = useProjects()
+  const skills = useSkills({ defer: 100 })
+  const experience = useExperience({ defer: 150 })
+  const education = useEducation({ defer: 200 })
+  const certificates = useCertificates({ defer: 250 })
+  const currentWork = useCurrentWork({ defer: 300 })
   const hero = settings?.hero || siteContent?.hero || {}
   const name = hero.name || 'Charanraj M'
   const title = hero.title || 'Full-Stack Developer · Cybersecurity Enthusiast · ISE Student'
@@ -54,29 +52,25 @@ export default function Home() {
   return (
     <>
       <Hero content={siteContent} resumeUrl={settings?.resumeUrl} settings={settings} />
-      <About content={siteContent} settings={settings} />
-      <HowIWork />
-      <Suspense fallback={<SectionSkeleton />}>
-        <Projects projects={projects || []} loading={projectsLoading} />
-      </Suspense>
-      <Suspense fallback={<SectionSkeleton />}>
-        <Skills skills={skills || []} loading={skillsLoading} />
-      </Suspense>
-      <Suspense fallback={<SectionSkeleton />}>
-        <Experience experiences={experience || []} loading={expLoading} />
-      </Suspense>
-      <Suspense fallback={<SectionSkeleton />}>
-        <Education education={education || []} loading={eduLoading} />
-      </Suspense>
-      <Suspense fallback={<SectionSkeleton />}>
-        <Certificates certificates={certificates || []} loading={certLoading} />
-      </Suspense>
-      <Suspense fallback={<SectionSkeleton />}>
-        <CurrentWork currentWork={currentWork || []} loading={workLoading} />
-      </Suspense>
-      <Suspense fallback={<SectionSkeleton />}>
-        <Contact settings={settings} />
-      </Suspense>
+      {normalizeSections(settings?.sections).filter(item => item.visible).map(({ id, label }) => {
+        const content = {
+          about: <About content={siteContent} settings={settings} />,
+          'how-i-work': <HowIWork />,
+          contact: <Contact settings={settings} />,
+        }
+        const data = {
+          projects: [projects, <Projects key="Projects" projects={projects.data || []}/>],
+          skills: [skills, <Skills key="Skills" skills={skills.data || []}/>],
+          experience: [experience, <Experience key="Experience" experiences={experience.data || []}/>],
+          education: [education, <Education key="Education" education={education.data || []}/>],
+          certificates: [certificates, <Certificates key="Certificates" certificates={certificates.data || []}/>],
+          'current-work': [currentWork, <CurrentWork key="CurrentWork" currentWork={currentWork.data || []}/>],
+        }
+        const item = data[id]
+        return item ? <div key={id} id={id}><Suspense fallback={<SectionSkeleton label={label}/>}>
+          <SectionState state={item[0]} label={label}>{item[1]}</SectionState></Suspense></div> :
+          <Suspense key={id} fallback={<SectionSkeleton label={label}/>}>{content[id]}</Suspense>
+      })}
       <Footer settings={settings} />
     </>
   )

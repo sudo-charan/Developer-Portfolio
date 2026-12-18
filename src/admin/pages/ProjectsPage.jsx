@@ -7,7 +7,9 @@ const fields = [
   { name: 'description', label: 'Description', type: 'textarea', required: true },
   { name: 'github', label: 'GitHub URL', type: 'url' },
   { name: 'demo', label: 'Live Demo URL', type: 'url' },
-  { name: 'image', label: 'Image URL', type: 'url' },
+  { name: 'image', label: 'Cover Image URL', type: 'image' },
+  { name: 'images', label: 'Project screenshots', type: 'images' },
+  { name: 'caseStudy', label: 'Case Study (Markdown)', type: 'textarea' },
   { name: 'tags', label: 'Tags (comma-separated)' },
   { name: 'status', label: 'Status' },
   { name: 'featured', label: 'Featured', type: 'checkbox' },
@@ -16,7 +18,9 @@ const fields = [
 export default function ProjectsPage() {
   return (
     <GenericCRUD
+      collectionName="projects"
       title="Projects"
+      preview
       fields={fields}
       fetcher={getProjects}
       adder={addProject}

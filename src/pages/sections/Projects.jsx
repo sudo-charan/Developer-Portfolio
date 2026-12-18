@@ -1,5 +1,8 @@
+import { trackPortfolioEvent } from '../../services/portfolioAnalytics'
 import { memo, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
+import { Link } from 'react-router-dom'
+import ProjectImage from '../../components/ProjectImage'
 import { ExternalLink, Star, Terminal } from 'lucide-react'
 
 const workflowStages = [
@@ -66,7 +69,7 @@ export default memo(function Projects({ projects }) {
   const filteredOthers = others.filter(matchesTag)
 
   return (
-    <section id="projects" className="py-24 px-4 relative" style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 800px' }}>
+    <section className="py-24 px-4 relative" style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 800px' }}>
       <div className="max-w-6xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -116,8 +119,8 @@ export default memo(function Projects({ projects }) {
                 className={`group relative border bg-dark-surface transition-all duration-500 ${isGuardGPT ? 'border-accent/30 shadow-[0_0_20px_rgba(0,242,255,0.05)] hover:border-accent/50' : 'border-dark-border hover:border-accent/30'}`}
               >
                 <div className="flex flex-col lg:flex-row">
-                  <div className="flex-1 p-8 lg:p-12">
-                    <div className="flex items-center gap-3 mb-6">
+                  <div className="flex-1 p-5 sm:p-8 lg:p-12">
+                    <div className="flex flex-wrap items-center gap-3 mb-6">
                       <span className="flex items-center gap-1 px-3 py-1 text-[10px] font-bold border border-accent/30 text-accent uppercase tracking-tighter bg-accent/5">
                         <Star size={10} />
                         Priority Case
@@ -150,10 +153,11 @@ export default memo(function Projects({ projects }) {
                       </div>
                     )}
                     {isGuardGPT && <GuardGPTWorkflow />}
-                    <div className="flex items-center gap-6 mt-8">
+                    <div className="flex items-center flex-wrap gap-4 mt-8">
+                      <Link className="text-accent text-sm font-mono hover:underline" to={"/projects/" + encodeURIComponent(project.id)} onClick={() => trackPortfolioEvent("project_detail_click", project.id)}>View details</Link>
                       {project.github && (
                         <a
-                          href={project.github}
+                          href={project.github} onClick={() => trackPortfolioEvent("project_source_click", project.id)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="flex items-center gap-2 text-sm font-mono text-text-secondary hover:text-accent transition-colors"
@@ -164,7 +168,7 @@ export default memo(function Projects({ projects }) {
                       )}
                       {project.demo && (
                         <a
-                          href={project.demo}
+                          href={project.demo} onClick={() => trackPortfolioEvent("project_demo_click", project.id)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="flex items-center gap-2 text-sm font-mono text-text-secondary hover:text-accent transition-colors"
@@ -177,12 +181,12 @@ export default memo(function Projects({ projects }) {
                   </div>
                   {project.image && (
                     <div className="lg:w-96 flex-shrink-0 border-t lg:border-t-0 lg:border-l border-dark-border overflow-hidden">
-                       <img
+                       <ProjectImage
                          src={project.image}
                          alt={project.name}
                          loading="lazy"
                          decoding="async"
-                         className="w-full h-48 lg:h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-700 scale-105 group-hover:scale-100"
+                         className="w-full aspect-video lg:aspect-auto lg:h-full object-cover grayscale group-hover:grayscale-0 transition-colors duration-300"
                        />
                     </div>
                   )}
@@ -200,7 +204,7 @@ export default memo(function Projects({ projects }) {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ delay: index * 0.1 }}
-                  className="group bg-dark-surface p-8 hover:bg-dark-elevated transition-all duration-300 border-b border-r border-dark-border"
+                  className="group bg-dark-surface p-5 sm:p-8 hover:bg-dark-elevated transition-all duration-300 border-b border-r border-dark-border"
                 >
                   <div className="flex items-center justify-between mb-4">
                     <span className="text-xs text-text-muted font-mono opacity-60">MISSION_{String(index + featured.length + 1).padStart(2, '0')}</span>
@@ -228,10 +232,11 @@ export default memo(function Projects({ projects }) {
                       ))}
                     </div>
                   )}
-                  <div className="flex items-center gap-6">
+                  <div className="flex items-center flex-wrap gap-4">
+                    <Link className="text-accent text-xs font-mono hover:underline" to={"/projects/" + encodeURIComponent(project.id)} onClick={() => trackPortfolioEvent("project_detail_click", project.id)}>View details</Link>
                     {project.github && (
                       <a
-                        href={project.github}
+                        href={project.github} onClick={() => trackPortfolioEvent("project_source_click", project.id)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-text-secondary hover:text-accent transition-colors flex items-center gap-1 text-xs font-mono"
@@ -242,7 +247,7 @@ export default memo(function Projects({ projects }) {
                     )}
                     {project.demo && (
                       <a
-                        href={project.demo}
+                        href={project.demo} onClick={() => trackPortfolioEvent("project_demo_click", project.id)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-text-secondary hover:text-accent transition-colors flex items-center gap-1 text-xs font-mono"
