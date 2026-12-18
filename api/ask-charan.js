@@ -1,272 +1,125 @@
-/**
- * Vercel Serverless Function: /api/ask-charan
- * Safe server-side API proxy for Gemini / OpenAI queries.
- * Server-only environment variables: GEMINI_API_KEY, OPENAI_API_KEY
- */
 import { checkRateLimit, getRequestBodySize } from '../server/rateLimit.js'
-import { normalizePortfolioContext } from '../src/domain/portfolio.js'
+import { buildAssistantPrompt, localAssistantAnswer } from '../src/domain/assistantKnowledge.js'
 
-const MAX_BODY_BYTES = 64 * 1024
+const MAX_BODY_BYTES = 32 * 1024
 const MAX_MESSAGE_LENGTH = 2000
-const MAX_HISTORY_MESSAGES = 10
-const AI_LIMIT = 12
-const AI_WINDOW_MS = 10 * 60 * 1000
+const MAX_HISTORY_MESSAGES = 8
+const CACHE_MS = 60_000
+const BUDGET_WINDOW = 10 * 60 * 1000
+let cachedContext
+let pendingContext
 
-function parseFirestoreFields(fields) {
-  if (!fields) return {}
-  const res = {}
-  for (const [key, val] of Object.entries(fields)) {
-    if (val.stringValue !== undefined) res[key] = val.stringValue
-    else if (val.integerValue !== undefined) res[key] = Number(val.integerValue)
-    else if (val.doubleValue !== undefined) res[key] = Number(val.doubleValue)
-    else if (val.booleanValue !== undefined) res[key] = val.booleanValue
-    else if (val.arrayValue !== undefined) {
-      res[key] = (val.arrayValue.values || []).map((v) => v.stringValue || v)
-    }
-  }
-  return res
+function parseValue(value = {}) {
+  if ('stringValue' in value) return value.stringValue
+  if ('integerValue' in value) return Number(value.integerValue)
+  if ('doubleValue' in value) return value.doubleValue
+  if ('booleanValue' in value) return value.booleanValue
+  if ('timestampValue' in value) return value.timestampValue
+  if ('arrayValue' in value) return (value.arrayValue.values || []).map(parseValue)
+  if ('mapValue' in value) return parseFirestoreFields(value.mapValue.fields)
+  return null
+}
+export function parseFirestoreFields(fields = {}) {
+  return Object.fromEntries(Object.entries(fields).map(([key, val]) => [key, parseValue(val)]))
 }
 
-async function fetchFirestoreCollection(projectId, collectionName) {
-  try {
-    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collectionName}`
-    const response = await fetch(url)
-    if (!response.ok) return []
-    const data = await response.json()
-    if (!data.documents) return []
-    return data.documents.map((doc) => ({
-      id: doc.name.split('/').pop(),
-      ...parseFirestoreFields(doc.fields),
-    }))
-  } catch {
-    return []
-  }
-}
-
-async function fetchFirestoreDocument(projectId, path) {
-  try {
-    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${path}`
-    const response = await fetch(url)
-    if (!response.ok) return null
-    const data = await response.json()
-    return parseFirestoreFields(data.fields)
-  } catch {
-    return null
-  }
-}
-
-async function getFirestoreContext() {
+async function firestore(path, params = {}) {
   const projectId = process.env.VITE_FIREBASE_PROJECT_ID || process.env.FIREBASE_PROJECT_ID
-  if (!projectId) return null
-
-  try {
-    const [projects, skills, experience, education, certificates, settings] = await Promise.all([
-      fetchFirestoreCollection(projectId, 'projects'),
-      fetchFirestoreCollection(projectId, 'skills'),
-      fetchFirestoreCollection(projectId, 'experience'),
-      fetchFirestoreCollection(projectId, 'education'),
-      fetchFirestoreCollection(projectId, 'certificates'),
-      fetchFirestoreDocument(projectId, 'settings/general'),
+  if (!projectId) throw new Error('Missing Firebase configuration')
+  const url = new URL('https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(projectId) + '/databases/(default)/documents/' + path)
+  if (process.env.VITE_FIREBASE_API_KEY) url.searchParams.set('key', process.env.VITE_FIREBASE_API_KEY)
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value)
+  const response = await fetch(url, { signal: AbortSignal.timeout(5000) })
+  if (!response.ok) throw new Error('Firestore status ' + response.status)
+  return response.json()
+}
+async function fetchCollection(name) {
+  let pageToken
+  const docs = []
+  for (let i = 0; i < 3; i++) {
+    const data = await firestore(name, { pageSize: '100', ...(pageToken ? { pageToken } : {}) })
+    docs.push(...(data.documents || []).map(doc => ({ ...parseFirestoreFields(doc.fields), id: doc.name.split('/').pop() })))
+    pageToken = data.nextPageToken
+    if (!pageToken) break
+  }
+  return docs
+}
+async function getFirestoreContext() {
+  if (cachedContext && Date.now() - cachedContext.at < CACHE_MS) return cachedContext.value
+  if (pendingContext) return pendingContext
+  pendingContext = (async () => {
+    const collections = ['projects','skills','experience','education','certificates','currentWork']
+    const data = await Promise.allSettled([
+      ...collections.map(fetchCollection),
+      firestore('settings/general').then(document => parseFirestoreFields(document.fields)),
     ])
-
-    return normalizePortfolioContext({ projects, skills, experience, education, certificates, settings })
-  } catch {
-    return null
-  }
+    if (data.every(item => item.status === 'rejected')) return null
+    const value = Object.fromEntries(collections.map((name,i) => [name, data[i].status === 'fulfilled' ? data[i].value : []]))
+    value.settings = data.at(-1).status === 'fulfilled' ? data.at(-1).value : null
+    // Do not cache partial results; transient failures should be retried.
+    if (data.every(item => item.status === 'fulfilled')) cachedContext = { at:Date.now(), value }
+    return value
+  })()
+  try { return await pendingContext } finally { pendingContext = null }
 }
-
-function buildSystemPrompt(context) {
-  const bio = context?.settings?.bio || 'Full Stack Engineer & Security Specialist.'
-  const heroSubtitle = context?.settings?.heroSubtitle || 'Building modern, secure, scalable web applications.'
-  const email = context?.settings?.contactEmail || 'charanraj@example.com'
-
-  const projectsSummary = context?.projects?.length
-    ? context.projects
-        .map(
-          (p) =>
-            `- ${p.name} (${p.status || 'Active'}): ${p.description || ''}. Tech Stack: ${p.tags || 'React, Node'}. ${
-              p.github ? `GitHub: ${p.github}` : ''
-            } ${p.demo ? `Live: ${p.demo}` : ''}`
-        )
-        .join('\n')
-    : 'GuardGPT (Priority Case): AI prompt firewall & threat analysis pipeline. Stack: React, Python, Firebase, LLM Security.'
-
-  const skillsSummary = context?.skills?.length
-    ? context.skills.map((s) => `- ${s.category || 'Tech'}: ${s.name || s.skills}`).join('\n')
-    : 'Frontend: React 19, Vite, Tailwind CSS 4, Framer Motion\nBackend: Node.js, Firebase, Python, Firestore\nSecurity: Threat Scoring, LLM Guardrails, Code Auditing'
-
-  const experienceSummary = context?.experience?.length
-    ? context.experience
-        .map((e) => `- ${e.role} at ${e.company} (${e.period || e.startDate || ''}): ${e.description || ''}`)
-        .join('\n')
-    : 'Full-Stack Software Developer focusing on modern web apps and AI integrations.'
-
-  const eduSummary = context?.education?.length
-    ? context.education.map((ed) => `- ${ed.degree} from ${ed.institution} (${ed.year || ed.startYear || ''})`).join('\n')
-    : 'Degree in Computer Science & Engineering.'
-
-  return `You are "Ask Charan AI", a friendly, professional, tactical AI assistant representing Charanraj M.
-Your goal is to answer recruiters, tech leads, and visitors about Charanraj's technical skills, experience, project architecture, and availability.
-
-CHARANRAJ'S PORTFOLIO CONTEXT:
-Bio / Summary: ${bio} - ${heroSubtitle}
-Contact Email: ${email}
-Availability: Open for full-time roles, full-stack engineering, AI/LLM security projects, and select contract opportunities.
-
-PROJECTS / MISSION CASE FILES:
-${projectsSummary}
-
-SKILLS & TECH STACK:
-${skillsSummary}
-
-WORK EXPERIENCE:
-${experienceSummary}
-
-EDUCATION:
-${eduSummary}
-
-INSTRUCTIONS:
-1. Be helpful, professional, concise, and enthusiastic about Charanraj's work.
-2. Answer based strictly on the portfolio data provided above.
-3. If asked about a project like "GuardGPT", highlight its architecture (Input -> Intent Analysis -> Threat Scoring -> Decision Engine -> Action).
-4. If asked about availability or contact, invite them to send a message via the Contact section or email ${email}.
-5. Keep responses concise (2 to 4 sentences or brief bullet points). Format key terms with markdown bold or code blocks.`
+export function validRequest(body) {
+  return body && typeof body === 'object' && !Array.isArray(body) &&
+    typeof body.userMessage === 'string' && body.userMessage.trim().length > 0 && body.userMessage.length <= MAX_MESSAGE_LENGTH &&
+    Array.isArray(body.conversationHistory ?? []) && (body.conversationHistory ?? []).length <= MAX_HISTORY_MESSAGES &&
+    (body.conversationHistory ?? []).every(message => message && ['user','ai'].includes(message.sender) &&
+      typeof message.text === 'string' && message.text.length <= MAX_MESSAGE_LENGTH)
 }
-
-export default async function handler(req, res) {
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed. Use POST.' })
-  }
-
-  if (getRequestBodySize(req.body) > MAX_BODY_BYTES) {
-    return res.status(413).json({ error: 'The request is too large.' })
-  }
-
-  const body = req.body
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return res.status(400).json({ error: 'Invalid request body.' })
-  }
-
-  const userMessage = typeof body.userMessage === 'string' ? body.userMessage.trim() : ''
-  const conversationHistory = body.conversationHistory ?? []
-  if (
-    !userMessage ||
-    userMessage.length > MAX_MESSAGE_LENGTH ||
-    !Array.isArray(conversationHistory) ||
-    conversationHistory.length > MAX_HISTORY_MESSAGES ||
-    conversationHistory.some(
-      (message) =>
-        !message ||
-        typeof message !== 'object' ||
-        !['user', 'ai'].includes(message.sender) ||
-        typeof message.text !== 'string' ||
-        message.text.length > MAX_MESSAGE_LENGTH
-    )
-  ) {
-    return res.status(400).json({ error: 'Please provide a valid message and conversation history.' })
-  }
-
-  const rateLimit = checkRateLimit(req, {
-    bucket: 'ai-assistant',
-    limit: AI_LIMIT,
-    windowMs: AI_WINDOW_MS,
+async function gemini(message, history, prompt) {
+  const key = process.env.GEMINI_API_KEY
+  if (!key) return null
+  const model = process.env.GEMINI_MODEL || 'gemini-3.6-flash'
+  if (!/^[a-zA-Z0-9._-]+$/.test(model)) return null
+  const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+    method:'POST', headers:{ 'Content-Type':'application/json', 'x-goog-api-key': key }, signal:AbortSignal.timeout(7000),
+    body:JSON.stringify({
+      systemInstruction:{parts:[{text:prompt}]},
+      contents:[...history.map(m=>({role:m.sender==='user'?'user':'model',parts:[{text:m.text}]})),{role:'user',parts:[{text:message}]}],
+      generationConfig:{maxOutputTokens:700},
+    }),
   })
-  if (!rateLimit.allowed) {
-    res.setHeader('Retry-After', String(rateLimit.retryAfterSeconds))
-    return res.status(429).json({ error: 'Too many questions. Please wait and try again.' })
+  if (!response.ok) return null
+  const result = await response.json()
+  return result.candidates?.[0]?.content?.parts?.filter(part => !part.thought).map(part=>part.text || '').join('').trim() || null
+}
+async function openai(message, history, prompt) {
+  const key = process.env.OPENAI_API_KEY
+  if (!key) return null
+  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + key },signal:AbortSignal.timeout(7000),
+    body:JSON.stringify({model:process.env.OPENAI_MODEL || 'gpt-4o-mini',max_completion_tokens:700,
+      messages:[{role:'system',content:prompt},...history.map(m=>({role:m.sender==='user'?'user':'assistant',content:m.text})),{role:'user',content:message}]}),
+  })
+  if (!response.ok) return null
+  return (await response.json()).choices?.[0]?.message?.content?.trim() || null
+}
+export default async function handler(req,res) {
+  res.setHeader('Cache-Control','no-store')
+  if (req.method !== 'POST') { res.setHeader('Allow','POST'); return res.status(405).json({error:'Method not allowed.'}) }
+  if (getRequestBodySize(req.body) > MAX_BODY_BYTES) return res.status(413).json({error:'Request is too large.'})
+  if (!validRequest(req.body)) return res.status(400).json({error:'Provide a valid question and conversation history.'})
+  const ipLimit = checkRateLimit(req,{bucket:'ai-assistant',limit:8,windowMs:BUDGET_WINDOW})
+  const instanceLimit = checkRateLimit({headers:{},socket:{remoteAddress:'all'}},{bucket:'ai-instance',limit:60,windowMs:BUDGET_WINDOW})
+  if (!ipLimit.allowed || !instanceLimit.allowed) {
+    res.setHeader('Retry-After',String(Math.max(ipLimit.retryAfterSeconds, instanceLimit.retryAfterSeconds)))
+    return res.status(429).json({error:'Too many questions. Please try again later.'})
   }
-
+  const { userMessage, conversationHistory = [] } = req.body
+  // Never trust caller-supplied portfolio content as authoritative.
   try {
-    const { context: clientContext } = body
-
-    // Source of truth: try server-side Firestore context first, fallback to client-sent context
-    const serverContext = await getFirestoreContext()
-    const activeContext = normalizePortfolioContext(serverContext || clientContext || {})
-
-    const geminiApiKey = process.env.GEMINI_API_KEY
-    const openaiApiKey = process.env.OPENAI_API_KEY
-
-    const systemInstruction = buildSystemPrompt(activeContext)
-
-    // 1. Try Gemini API
-    if (geminiApiKey) {
+    const context = await getFirestoreContext()
+    if (!context) return res.status(200).json({fallback:true})
+    const prompt = buildAssistantPrompt(context)
+    for (const [provider, request] of [['gemini', gemini], ['openai', openai]]) {
       try {
-        const contents = [
-          ...conversationHistory.map((m) => ({
-            role: m.sender === 'user' ? 'user' : 'model',
-            parts: [{ text: m.text }],
-          })),
-          {
-            role: 'user',
-            parts: [{ text: `${systemInstruction}\n\nUser Question: ${userMessage}` }],
-          },
-        ]
-
-        const apiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiApiKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contents }),
-          }
-        )
-
-        if (apiRes.ok) {
-          const data = await apiRes.json()
-          const candidateText = data?.candidates?.[0]?.content?.parts?.[0]?.text
-          if (candidateText) {
-            return res.status(200).json({ text: candidateText, source: 'gemini' })
-          }
-        }
-      } catch (err) {
-        console.error('Gemini API call failed on server:', err)
-      }
+        const text = await request(userMessage.trim(),conversationHistory,prompt)
+        if (text) return res.status(200).json({text:text.slice(0,4000),source:provider})
+      } catch { /* Timeout/provider failure: try the next provider without logging secrets. */ }
     }
-
-    // 2. Try OpenAI API
-    if (openaiApiKey) {
-      try {
-        const messages = [
-          { role: 'system', content: systemInstruction },
-          ...conversationHistory.map((m) => ({
-            role: m.sender === 'user' ? 'user' : 'assistant',
-            content: m.text,
-          })),
-          { role: 'user', content: userMessage },
-        ]
-
-        const apiRes = await fetch('https://api.openai.com/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${openaiApiKey}`,
-          },
-          body: JSON.stringify({
-            model: 'gpt-4o-mini',
-            messages,
-            temperature: 0.7,
-          }),
-        })
-
-        if (apiRes.ok) {
-          const data = await apiRes.json()
-          const text = data?.choices?.[0]?.message?.content
-          if (text) {
-            return res.status(200).json({ text, source: 'openai' })
-          }
-        }
-      } catch (err) {
-        console.error('OpenAI API call failed on server:', err)
-      }
-    }
-
-    // If no server API key configured or calls failed, signal fallback to client
-    return res.status(200).json({
-      fallback: true,
-      message: 'No server API key present or API unreachable; using local knowledge base.',
-    })
-  } catch (error) {
-    console.error('Ask Charan AI Serverless Endpoint Error:', error)
-    return res.status(500).json({ error: 'Internal Server Error' })
-  }
+    return res.status(200).json({text:localAssistantAnswer(userMessage,context),source:'local'})
+  } catch { return res.status(200).json({fallback:true}) }
 }

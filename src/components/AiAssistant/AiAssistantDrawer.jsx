@@ -1,16 +1,16 @@
 import { useState, useRef, useEffect, useCallback, memo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Bot, Send, X, Trash2, Terminal, User, Cpu, ArrowUpRight, Copy, Check } from 'lucide-react'
-import { queryAiAssistant, fetchPortfolioContext } from '../../services/aiAssistantService'
+import { queryAiAssistant } from '../../services/aiAssistantService'
 
 const SUGGESTED_PROMPTS = [
-  'What has Charan built?',
-  "Tell me about Charan's recent experience",
-  "What are Charan's strongest technical skills?",
-  'How can I contact Charan?',
-  'Tell me about GuardGPT',
+  'What projects has Charan built?',
+  "What internship experience does Charan have?",
+  "What are Charan's technical skills?",
+  'Is Charan available for opportunities?',
+  'How can I get his resume or contact him?',
 ]
-
 const INITIAL_WELCOME = {
   id: 'welcome',
   sender: 'ai',
@@ -112,24 +112,13 @@ export default memo(function AiAssistantDrawer({ isOpen, onClose, returnFocusRef
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [copiedId, setCopiedId] = useState(null)
-  const [portfolioContext, setPortfolioContext] = useState(null)
+  const navigate = useNavigate()
+  const requestInFlight = useRef(false)
   const messagesEndRef = useRef(null)
   const dialogRef = useRef(null)
   const inputRef = useRef(null)
 
-  useEffect(() => {
-    let cancelled = false
-    fetchPortfolioContext()
-      .then((ctx) => {
-        if (!cancelled) setPortfolioContext(ctx)
-      })
-      .catch((error) => {
-        console.error('Failed to load AI assistant context:', error)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
+
 
   useEffect(() => {
     if (!isOpen) {
@@ -170,7 +159,7 @@ export default memo(function AiAssistantDrawer({ isOpen, onClose, returnFocusRef
   }, [isOpen, onClose, returnFocusRef])
 
   const scrollToBottom = useCallback(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    messagesEndRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
   }, [])
 
   useEffect(() => {
@@ -181,7 +170,8 @@ export default memo(function AiAssistantDrawer({ isOpen, onClose, returnFocusRef
 
   const handleSend = async (customText = null) => {
     const textToSend = customText || input
-    if (!textToSend.trim() || loading) return
+    if (!textToSend.trim() || textToSend.length > 2000 || loading || requestInFlight.current) return
+    requestInFlight.current = true
 
     const userMsg = {
       id: `user-${crypto.randomUUID()}`,
@@ -196,7 +186,7 @@ export default memo(function AiAssistantDrawer({ isOpen, onClose, returnFocusRef
 
     try {
       const history = messages.filter((m) => m.id !== 'welcome').slice(-10)
-      const result = await queryAiAssistant(textToSend, history, portfolioContext)
+      const result = await queryAiAssistant(textToSend, history)
 
       const aiMsg = {
         id: `ai-${crypto.randomUUID()}`,
@@ -219,11 +209,13 @@ export default memo(function AiAssistantDrawer({ isOpen, onClose, returnFocusRef
         },
       ])
     } finally {
+      requestInFlight.current = false
       setLoading(false)
     }
   }
 
   const handleClearChat = () => {
+    if (requestInFlight.current) return
     setMessages([
       {
         ...INITIAL_WELCOME,
@@ -238,12 +230,11 @@ export default memo(function AiAssistantDrawer({ isOpen, onClose, returnFocusRef
     setTimeout(() => setCopiedId(null), 2000)
   }
 
-  const handleNavigate = (hashtag) => {
+  const handleNavigate = hashtag => {
     const sectionId = hashtag.replace('#', '')
-    const el = document.getElementById(sectionId)
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' })
-    }
+    if (!['projects','skills','experience','education','certificates','current-work','contact','about'].includes(sectionId)) return
+    onClose()
+    navigate('/#' + sectionId)
   }
 
   return (
@@ -295,6 +286,7 @@ export default memo(function AiAssistantDrawer({ isOpen, onClose, returnFocusRef
                   <button
                     onClick={handleClearChat}
                     aria-label="Clear conversation"
+                    disabled={loading}
                     title="Clear Conversation"
                     className="p-1.5 text-text-muted hover:text-accent rounded-md hover:bg-dark-bg transition-colors cursor-pointer"
                   >
