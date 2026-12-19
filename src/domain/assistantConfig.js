@@ -46,7 +46,7 @@ export function safeSource(source) {
   if (kind === 'project' && /^\/projects\/[a-zA-Z0-9_.%~-]{1,600}$/.test(href)) {
     try {
       const id = decodeURIComponent(href.slice('/projects/'.length))
-      if (id && !['.','..'].includes(id) && !/[/\\?#\s]/.test(id)) return {label,href,kind}
+      if (id && !['.','..'].includes(id) && !/[/\\?#%\s]/.test(id)) return {label,href,kind}
     } catch { /* invalid URI */ }
   }
   if (kind === 'resume' && safeHttps(href)) return {label,href:safeHttps(href),kind}

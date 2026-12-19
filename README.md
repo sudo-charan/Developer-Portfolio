@@ -113,7 +113,7 @@ To cancel a scheduled post, change its status to Draft in the admin blog editor.
 
 The public contact form writes through the Firebase client SDK and does not require a Firebase service-account secret or Vercel environment variable. Firestore rules allow unauthenticated creates only for validated contact-message fields; public reads, updates, and deletes remain denied. Deploy the Firestore rules before using the form.
 
-The AI assistant uses the serverless `/api/ask-charan` route. Configure its server-only API keys in Vercel. That endpoint limits request size and conversation history and applies a best-effort in-memory limit of 8 requests per IP and 60 total per warm instance per 10 minutes; in-memory limits can reset across serverless instances or cold starts.
+The AI assistant uses the serverless `/api/ask-charan` route. Configure its server-only API keys in Vercel. That endpoint limits request size and conversation history and applies a best-effort in-memory limit of 10 requests per IP and 80 total per warm instance per 10 minutes, with a separate 24-call provider budget; in-memory limits can reset across serverless instances or cold starts.
 
 ## Firebase Security
 

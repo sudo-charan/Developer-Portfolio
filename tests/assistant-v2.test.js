@@ -52,7 +52,7 @@ describe('Ask Charan AI v2',()=>{
     expect(()=>validateKnowledge({resumeSummary:'',faqs:[{question:'Q',answer:''}]})).toThrow()
   })
   it('omits unsafe source links and bogus provider citations',()=>{
-    expect(sanitizeSources([{kind:'project',href:'/projects/%2e%2e',label:'bad'},{kind:'resume',href:'javascript:alert(1)',label:'bad'},{kind:'section',href:'/#admin',label:'bad'}])).toEqual([])
+    expect(sanitizeSources([{kind:'project',href:'/projects/%2e%2e',label:'bad'},{kind:'project',href:'/projects/%252fadmin',label:'bad'},{kind:'resume',href:'javascript:alert(1)',label:'bad'},{kind:'section',href:'/#admin',label:'bad'}])).toEqual([])
     const evidence=[{id:'S1',fact:'A web app developed in 2025',source:{kind:'project',href:'/projects/web-project',label:'Portfolio Web'}}]
     expect(validateProviderAnswer('{"text":"A web app","citations":["S2"]}',evidence)).toBeNull()
     expect(validateProviderAnswer('{"text":"100% production uptime","citations":["S1"]}',evidence)).toBeNull()
