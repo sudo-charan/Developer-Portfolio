@@ -427,6 +427,22 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Assistant knowledge: draft remains private; only the approved document is public.
+    match /assistantKnowledge/{document} {
+      allow get: if document == 'public' || (document == 'draft' && isAdmin());
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && document in ['draft','public']
+        && request.resource.data.keys().hasOnly(['resumeSummary','resumeUrl','faqs','published','updatedAt'])
+        && request.resource.data.keys().hasAll(['resumeSummary','resumeUrl','faqs','published','updatedAt'])
+        && request.resource.data.resumeSummary is string && request.resource.data.resumeSummary.size() <= 4000
+        && request.resource.data.resumeUrl is string && request.resource.data.resumeUrl.size() <= 1500
+        && request.resource.data.faqs is list && request.resource.data.faqs.size() <= 8
+        && request.resource.data.published == (document == 'public')
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin() && document in ['draft','public'];
+    }
+
     // Default deny
     match /{document=**} {
       allow read: if false;

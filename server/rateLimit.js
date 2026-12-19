@@ -3,11 +3,11 @@ let lastCleanup = 0
 const MAX_BUCKETS = 10_000
 
 export function checkRateLimit(req, { bucket, limit, windowMs }) {
-  const forwardedFor = req.headers['x-forwarded-for']
-  const realIp = req.headers['x-real-ip']
+  const forwardedFor = req.headers?.['x-forwarded-for']
+  const realIp = req.headers?.['x-real-ip']
   const clientIp =
     (typeof realIp === 'string' && realIp.length <= 64 ? realIp : '') ||
-    (typeof forwardedFor === 'string' ? forwardedFor.split(',')[0].trim() : '') ||
+    (typeof forwardedFor === 'string' && forwardedFor.length <= 512 ? forwardedFor.split(',')[0].trim().slice(0,64) : '') ||
     req.socket?.remoteAddress ||
     'unknown'
   const key = `${bucket}:${clientIp}`

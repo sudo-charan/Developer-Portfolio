@@ -3,13 +3,15 @@ import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Bot, Send, X, Trash2, Terminal, User, Cpu, ArrowUpRight, Copy, Check } from 'lucide-react'
 import { queryAiAssistant } from '../../services/aiAssistantService'
+import { QUESTION_LIMIT,JOB_LIMIT,ASSISTANT_TOPICS } from '../../domain/assistantConfig'
+import { trackPortfolioEvent } from '../../services/portfolioAnalytics'
 
 const SUGGESTED_PROMPTS = [
   'What projects has Charan built?',
   "What internship experience does Charan have?",
   "What are Charan's technical skills?",
   'Is Charan available for opportunities?',
-  'How can I get his resume or contact him?',
+  'Show the current resume and approved summary.',
 ]
 const INITIAL_WELCOME = {
   id: 'welcome',
@@ -17,7 +19,7 @@ const INITIAL_WELCOME = {
   text: '👋 Hi! I’m **Ask Charan AI**.\n\nExplore Charanraj’s projects, technical skills, experience, and tech journey.',
 }
 
-function renderFormattedMessage(text, onNavigate) {
+function renderFormattedMessage(text) {
   if (!text) return null
 
   const lines = text.split('\n')
@@ -41,7 +43,7 @@ function renderFormattedMessage(text, onNavigate) {
       lineContent = trimmed.replace(/^[-*•]\s*/, '')
     }
 
-    const parts = lineContent.split(/(\*\*.*?\*\*|`.*?`|#[a-zA-Z0-9-]+)/g)
+    const parts = lineContent.split(/(\*\*.*?\*\*|`.*?`)/g)
 
     const renderedParts = parts.map((part, pIdx) => {
       if (part.startsWith('**') && part.endsWith('**')) {
@@ -56,20 +58,6 @@ function renderFormattedMessage(text, onNavigate) {
           <code key={pIdx} className="px-1.5 py-0.5 mx-0.5 text-[11px] font-mono bg-dark-bg/80 border border-accent/25 text-accent rounded-xs font-normal">
             {part.slice(1, -1)}
           </code>
-        )
-      }
-      if (part.startsWith('#')) {
-        const target = part.trim()
-        return (
-          <button
-            key={pIdx}
-            type="button"
-            onClick={() => onNavigate(target)}
-            className="inline-flex items-center gap-0.5 text-accent font-mono underline hover:text-accent/80 transition-colors cursor-pointer px-1 py-0.5 bg-accent/10 rounded-xs text-[11px]"
-          >
-            {part}
-            <ArrowUpRight size={10} />
-          </button>
         )
       }
       return part
@@ -110,6 +98,10 @@ export default memo(function AiAssistantDrawer({ isOpen, onClose, returnFocusRef
     },
   ])
   const [input, setInput] = useState('')
+  const [mode,setMode] = useState('question')
+  const [rateUntil,setRateUntil] = useState(0)
+  const [copyError,setCopyError] = useState('')
+  const requestController = useRef(null)
   const [loading, setLoading] = useState(false)
   const [copiedId, setCopiedId] = useState(null)
   const navigate = useNavigate()
@@ -137,7 +129,7 @@ export default memo(function AiAssistantDrawer({ isOpen, onClose, returnFocusRef
       if (event.key !== 'Tab') return
 
       const focusable = dialog?.querySelectorAll(
-        'button:not(:disabled), input:not(:disabled), [href], [tabindex]:not([tabindex="-1"])',
+        'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex="-1"])',
       )
       if (!focusable?.length) {
         event.preventDefault()
@@ -168,54 +160,65 @@ export default memo(function AiAssistantDrawer({ isOpen, onClose, returnFocusRef
     }
   }, [messages, isOpen, scrollToBottom])
 
-  const handleSend = async (customText = null) => {
-    const textToSend = customText || input
-    if (!textToSend.trim() || textToSend.length > 2000 || loading || requestInFlight.current) return
-    requestInFlight.current = true
+  useEffect(() => {
+    if(!rateUntil)return
+    const timer=setTimeout(()=>setRateUntil(0),rateUntil)
+    return()=>clearTimeout(timer)
+  },[rateUntil])
+  useEffect(()=>()=>requestController.current?.abort(),[])
 
+  const handleSend = async (customText = null, requestedMode = mode) => {
+    const textToSend = customText ?? input
+    const limit=requestedMode==='question'?QUESTION_LIMIT:JOB_LIMIT
+    if (!textToSend.trim() || textToSend.length > limit || loading || requestInFlight.current || rateUntil>0) return
+    requestInFlight.current = true
+    const controller=new AbortController()
+    requestController.current=controller
     const userMsg = {
       id: `user-${crypto.randomUUID()}`,
       sender: 'user',
       text: textToSend.trim(),
+      mode:requestedMode,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     }
-
-    setMessages((prev) => [...prev, userMsg])
-    if (!customText) setInput('')
+    setMessages(prev=>[...prev,userMsg].slice(-40))
+    if(customText===null)setInput('')
     setLoading(true)
-
     try {
-      const history = messages.filter((m) => m.id !== 'welcome').slice(-10)
-      const result = await queryAiAssistant(textToSend, history)
-
-      const aiMsg = {
-        id: `ai-${crypto.randomUUID()}`,
-        sender: 'ai',
-        text: result.text,
-        source: result.source,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      const history=messages.filter(m=>m.id!=='welcome'&&m.sender!=='error'&&!m.retryable&&m.source!=='unavailable').slice(-6)
+      const response=await queryAiAssistant(textToSend,history,{mode:requestedMode,signal:controller.signal})
+      if(controller.signal.aborted)return
+      const aiMsg={
+        id:`ai-${crypto.randomUUID()}`,sender:'ai',text:response.text,source:response.source,sources:response.sources,
+        mode:requestedMode,retryable:response.retryable===true,question:textToSend,
+        timestamp:new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),
       }
-
-      setMessages((prev) => [...prev, aiMsg])
-    } catch (err) {
-      console.error('AI error:', err)
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `err-${crypto.randomUUID()}`,
-          sender: 'ai',
-          text: 'Sorry, I ran into an issue retrieving that detail. Feel free to reach out via the #contact section!',
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        },
-      ])
-    } finally {
-      requestInFlight.current = false
-      setLoading(false)
+      if(response.retryAfter)setRateUntil(response.retryAfter*1000)
+      setMessages(prev=>[...prev,aiMsg].slice(-40))
+      if(!response.retryable&&ASSISTANT_TOPICS.includes(response.topic))trackPortfolioEvent('ai_topic_'+response.topic)
+    }catch{
+      if(!controller.signal.aborted)setMessages(prev=>[...prev,{id:`err-${crypto.randomUUID()}`,sender:'ai',source:'unavailable',text:'The assistant is temporarily unavailable. Please try again.',retryable:true,question:textToSend,mode:requestedMode,timestamp:new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}].slice(-40))
+    }finally{
+      if(requestController.current===controller){requestController.current=null;requestInFlight.current=false;setLoading(false)}
     }
+  }
+
+  const stopRequest=()=>{
+    requestController.current?.abort()
+    requestController.current=null
+    requestInFlight.current=false
+    setLoading(false)
+    setMessages(prev=>{
+      const latest=prev.at(-1)
+      if(latest?.sender!=='user')return prev
+      return [...prev,{id:`stop-${crypto.randomUUID()}`,sender:'ai',text:'Request stopped.',retryable:true,question:latest.text,mode:latest.mode,source:'unavailable',timestamp:new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}]
+    })
   }
 
   const handleClearChat = () => {
     if (requestInFlight.current) return
+    setInput('')
+    setCopyError('')
     setMessages([
       {
         ...INITIAL_WELCOME,
@@ -225,17 +228,15 @@ export default memo(function AiAssistantDrawer({ isOpen, onClose, returnFocusRef
   }
 
   const handleCopyText = (msgId, text) => {
-    navigator.clipboard.writeText(text)
-    setCopiedId(msgId)
-    setTimeout(() => setCopiedId(null), 2000)
+    navigator.clipboard.writeText(text).then(()=>{setCopyError('');setCopiedId(msgId);setTimeout(()=>setCopiedId(null),2000)}).catch(()=>setCopyError('Could not copy this response. You can select the text instead.'))
   }
 
-  const handleNavigate = hashtag => {
-    const sectionId = hashtag.replace('#', '')
-    if (!['projects','skills','experience','education','certificates','current-work','contact','about'].includes(sectionId)) return
-    onClose()
-    navigate('/#' + sectionId)
+  const handleNavigate=source=>{
+    if(source.kind==='resume')return
+    if(source.kind==='section'||source.kind==='project'){onClose();navigate(source.href)}
   }
+  const changeMode=next=>{setMode(next);setInput(value=>value.slice(0,next==='question'?QUESTION_LIMIT:JOB_LIMIT));inputRef.current?.focus()}
+  const rateLimited=rateUntil>0
 
   return (
     <>
@@ -256,7 +257,7 @@ export default memo(function AiAssistantDrawer({ isOpen, onClose, returnFocusRef
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 16 }}
               transition={{ type: 'spring', damping: 25, stiffness: 320 }}
-              className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 z-50 w-auto sm:w-[400px] h-[min(620px,calc(100vh-80px))] bg-dark-surface/95 backdrop-blur-md border border-accent/30 rounded-2xl shadow-2xl shadow-black/80 flex flex-col font-sans overflow-hidden"
+              className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 z-50 w-auto sm:w-[400px] h-[min(620px,calc(100dvh-32px))] bg-dark-surface/95 backdrop-blur-md border border-accent/30 rounded-2xl shadow-2xl shadow-black/80 flex flex-col font-sans overflow-hidden"
               ref={dialogRef}
               role="dialog"
               aria-modal="true"
@@ -275,7 +276,7 @@ export default memo(function AiAssistantDrawer({ isOpen, onClose, returnFocusRef
                         ASK CHARAN AI
                       </h3>
                       <span className="px-1.5 py-0.2 text-[9px] font-mono border border-accent/30 text-accent bg-accent/5 uppercase rounded-full">
-                        ONLINE
+                        PORTFOLIO
                       </span>
                     </div>
                     <p className="text-[11px] text-text-muted font-mono leading-none mt-0.5">Recruiter & Tech Assistant</p>
@@ -337,11 +338,19 @@ export default memo(function AiAssistantDrawer({ isOpen, onClose, returnFocusRef
                               : 'bg-dark-bg border border-dark-border text-text-secondary rounded-2xl rounded-tl-xs shadow-xs'
                           }`}
                         >
-                          {renderFormattedMessage(msg.text, handleNavigate)}
+                          {isUser?<p className="whitespace-pre-wrap break-words">{msg.text}</p>:renderFormattedMessage(msg.text)}
+                          {!isUser&&msg.sources?.length>0&&<div className="border-t border-dark-border mt-3 pt-2 space-y-1">
+                            <p className="text-[10px] font-mono text-text-muted">Portfolio sources</p>
+                            <div className="flex flex-wrap gap-1.5">{msg.sources.map(source=>source.kind==='resume'?<a key={source.href} href={source.href} target="_blank" rel="noopener noreferrer" className="text-[11px] border border-accent/25 px-2 py-1 text-accent rounded-md inline-flex gap-1 items-center">{source.label}<ArrowUpRight size={10}/></a>:source.kind==='faq'?<span key={source.label} className="text-[10px] text-text-muted border border-dark-border rounded-md px-2 py-1">{source.label}</span>:<button type="button" key={source.href} onClick={()=>handleNavigate(source)} className="text-[11px] border border-accent/25 px-2 py-1 text-accent rounded-md inline-flex gap-1 items-center text-left">{source.label}<ArrowUpRight size={10}/></button>)}</div>
+                          </div>}
+                          {!isUser&&msg.retryable&&<button type="button" disabled={loading||rateLimited} onClick={()=>handleSend(msg.question,msg.mode)} className="text-[11px] text-accent underline mt-2 disabled:opacity-50">Retry question</button>}
+
                         </div>
 
                         <div className={`flex items-center gap-2 mt-1 px-1 ${isUser ? 'justify-end' : 'justify-start'}`}>
                           <span className="text-[9px] text-text-muted font-mono">{msg.timestamp}</span>
+                          {!isUser&&msg.source&&msg.source!=='unavailable'&&<span className="text-[9px] text-text-muted font-mono">{msg.source==='local'?'Local portfolio fallback':msg.source==='portfolio'?'Portfolio data':'AI-assisted'}</span>}
+
                           {!isUser && msg.text && (
                             <button
                               onClick={() => handleCopyText(msg.id, msg.text)}
@@ -390,7 +399,7 @@ export default memo(function AiAssistantDrawer({ isOpen, onClose, returnFocusRef
               </div>
 
               {/* COMPACT SUGGESTED INQUIRIES CHIPS (Only shown in empty / welcome state) */}
-              {messages.length <= 1 && (
+              {messages.length <= 1 && mode === 'question' && (
                 <div className="px-3.5 py-2 border-t border-dark-border/60 bg-dark-surface/60 flex-shrink-0">
                   <p className="text-[10px] font-mono uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
                     <Terminal size={9} className="text-accent" />
@@ -400,8 +409,8 @@ export default memo(function AiAssistantDrawer({ isOpen, onClose, returnFocusRef
                     {SUGGESTED_PROMPTS.map((prompt) => (
                       <button
                         key={prompt}
-                        disabled={loading}
-                        onClick={() => handleSend(prompt)}
+                        disabled={loading || rateLimited}
+                        onClick={() => handleSend(prompt,'question')}
                         className="px-2.5 py-1 text-[11px] font-mono border border-dark-border hover:border-accent/50 text-text-secondary hover:text-accent bg-dark-bg transition-colors rounded-md text-left cursor-pointer disabled:opacity-50"
                       >
                         {prompt}
@@ -411,35 +420,19 @@ export default memo(function AiAssistantDrawer({ isOpen, onClose, returnFocusRef
                 </div>
               )}
 
-              {/* ANCHORED INPUT FORM */}
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  handleSend()
-                }}
-                className="p-3 border-t border-dark-border bg-dark-surface flex items-center gap-2 flex-shrink-0"
-              >
-                <input
-                  ref={inputRef}
-                  type="text"
-                  value={input}
-                  maxLength={2000}
-                  onChange={(e) => setInput(e.target.value)}
-                  placeholder="Ask about Charan..."
-                  aria-label="Ask Charan AI a question"
-                  disabled={loading}
-                  className="flex-1 px-3 py-2 bg-dark-bg border border-dark-border focus:border-accent text-text-primary placeholder:text-text-muted text-xs font-mono rounded-lg focus:outline-hidden transition-colors"
-                />
-                <button
-                  type="submit"
-                  aria-label="Send message"
-                  disabled={!input.trim() || loading}
-                  className="px-3.5 py-2 bg-accent text-white font-mono text-xs rounded-lg hover:bg-accent/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-1 cursor-pointer font-bold"
-                >
-                  <Send size={12} />
-                  <span>Send</span>
-                </button>
+              {/* Same compact chat style; additional recruiter modes use the existing accent. */}
+              <div className="px-3 pt-2 border-t border-dark-border bg-dark-surface flex flex-wrap gap-1.5 shrink-0" aria-label="Assistant mode">
+                {[['question','Ask'],['job-match','Match job'],['recommend-projects','Find projects']].map(([value,label])=><button key={value} type="button" aria-pressed={mode===value} disabled={loading} onClick={()=>changeMode(value)} className={`px-2 py-1 text-[10px] font-mono border rounded-md ${mode===value?'border-accent text-accent bg-accent/10':'border-dark-border text-text-muted'}`}>{label}</button>)}
+              </div>
+              {mode!=='question'&&<p className="px-3 pt-2 text-[10px] text-text-muted">Paste technology requirements or a job description. Matching uses published skill names and project tags only; do not include personal data. This mode does not call AI providers.</p>}
+              {rateLimited&&<p role="status" className="px-3 pt-1 text-[10px] text-text-muted">Request limit reached. Retry will become available after the cooldown.</p>}
+              {copyError&&<p role="status" className="px-3 pt-1 text-[10px] text-text-muted">{copyError}</p>}
+              <form onSubmit={e=>{e.preventDefault();handleSend()}} className="p-3 bg-dark-surface flex items-end gap-2 shrink-0">
+                {mode==='question'?<input ref={inputRef} type="text" value={input} maxLength={QUESTION_LIMIT} onChange={e=>setInput(e.target.value)} placeholder="Ask about Charan..." aria-label="Ask Charan AI a question" disabled={loading} className="flex-1 min-w-0 px-3 py-2 bg-dark-bg border border-dark-border focus:border-accent text-text-primary placeholder:text-text-muted text-xs font-mono rounded-lg focus:outline-hidden transition-colors"/>:
+                  <textarea ref={inputRef} value={input} rows={3} maxLength={JOB_LIMIT} onChange={e=>setInput(e.target.value)} placeholder="Paste job description or technologies…" aria-label="Job description or technology requirements" disabled={loading} className="flex-1 min-w-0 px-3 py-2 bg-dark-bg border border-dark-border focus:border-accent text-text-primary placeholder:text-text-muted text-xs font-mono rounded-lg focus:outline-hidden resize-y max-h-32"/>}
+                {loading?<button type="button" onClick={stopRequest} className="px-3 py-2 border border-accent text-accent font-mono rounded-lg text-xs">Stop</button>:<button type="submit" aria-label="Send message" disabled={!input.trim()||rateLimited} className="px-3.5 py-2 bg-accent text-white font-mono text-xs rounded-lg hover:bg-accent/90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1 font-bold"><Send size={12}/><span>Send</span></button>}
               </form>
+              {mode==='question'&&messages.length<=1&&<p className="px-3 pb-2 text-[10px] text-text-muted">Open-ended questions may be processed by an AI provider. Avoid private information.</p>}
             </motion.div>
           </>
         )}

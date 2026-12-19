@@ -29,6 +29,7 @@ const HistoryPage = lazy(() => import('./admin/pages/HistoryPage'))
 const SearchPage = lazy(() => import('./admin/pages/SearchPage'))
 const NotificationsPage = lazy(() => import('./admin/pages/NotificationsPage'))
 const SecurityPage = lazy(() => import('./admin/pages/SecurityPage'))
+const AssistantKnowledgePage = lazy(() => import('./admin/pages/AssistantKnowledgePage'))
 const SettingsPage = lazy(() => import('./admin/pages/SettingsPage'))
 
 function AdminSessionLayout() {
@@ -73,6 +74,7 @@ export default function App() {
             <Route path="blog" element={<BlogPage />} />
             <Route path="messages" element={<MessagesPage />} />
             <Route path="settings" element={<SettingsPage />} />
+            <Route path="assistant" element={<AssistantKnowledgePage />} />
             <Route path="drafts" element={<DraftsPage />} />
             <Route path="history" element={<HistoryPage />} />
             <Route path="search" element={<SearchPage />} />

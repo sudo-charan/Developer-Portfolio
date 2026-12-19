@@ -167,3 +167,9 @@ export const submitContactMessage = async (data) => {
     throw new Error(getUserFriendlyFirebaseError(error))
   }
 }
+
+export async function getAssistantKnowledge() {
+  requireDb()
+  const snapshot=await getDoc(doc(db,'assistantKnowledge','public'))
+  return snapshot.exists()?snapshot.data():null
+}

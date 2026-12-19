@@ -113,7 +113,7 @@ To cancel a scheduled post, change its status to Draft in the admin blog editor.
 
 The public contact form writes through the Firebase client SDK and does not require a Firebase service-account secret or Vercel environment variable. Firestore rules allow unauthenticated creates only for validated contact-message fields; public reads, updates, and deletes remain denied. Deploy the Firestore rules before using the form.
 
-The AI assistant uses the serverless `/api/ask-charan` route. Configure its server-only API keys in Vercel. That endpoint limits request size and conversation history and applies a best-effort in-memory limit of 8 requests per IP and 60 total per warm instance per 10 minutes; in-memory limits can reset across serverless instances or cold starts.
+The AI assistant uses the serverless `/api/ask-charan` route. Configure its server-only API keys in Vercel. That endpoint limits request size and conversation history and applies a best-effort in-memory limit of 10 requests per IP and 80 total per warm instance per 10 minutes, with a separate 24-call provider budget; in-memory limits can reset across serverless instances or cold starts.
 
 ## Firebase Security
 
@@ -243,3 +243,43 @@ If using scheduled projects, deploy the new function with
 `firebase deploy --only functions:publishScheduledProjectDrafts`. Deploy the
 existing blog scheduler separately if needed. The new scheduler has no composite
 index requirement. Review production billing and permissions first.
+
+### Ask Charan AI v2
+
+The assistant retains the existing portfolio chat drawer and uses published
+portfolio content as its primary source. Recruiter fact questions, technology
+matching, recommendations and local fallback are deterministic. Technology
+matching recognizes explicit named technologies and checks visible skill names
+and project tags; it does not infer proficiency, years of experience, unrecognized
+requirements, or candidate suitability. Recommendations rank matching tags.
+
+The assistant supports **Ask**, **Match job**, and **Find projects**. Job
+descriptions are bounded and processed without calling Gemini or OpenAI.
+Questions that need synthesis may be sent to the configured provider with only
+a small selection of relevant public facts. Responses must be JSON with valid
+evidence IDs and supported numeric claims; links are derived from the trusted
+portfolio data, not from model output. This is not a guarantee of semantic
+accuracy of provider-generated statements. Invalid outputs fall back to
+the evidence-based local response. No API keys or private admin drafts are
+sent to the client or included in prompts. Avoid entering sensitive information.
+
+Open **Admin → Ask Charan AI** to save private knowledge drafts, publish or
+unpublish approved FAQs and an explicitly reviewed resume-text summary,
+preview local draft answers, and run local accuracy checks. The summary is
+associated with the current HTTPS resume URL; changing that URL disables the
+old summary until re-published. The summary is not automatically extracted from
+a PDF; review it manually (including when a resume file changes at the same URL).
+The public knowledge document is intentionally readable by visitors after
+publication; do not include private material. Drafts are admin-only. Knowledge
+documents are not included in the current JSON content backup.
+
+Deploy the updated Firestore rules before using the admin knowledge page.
+The server and public client cache successful public reads for up to 60 seconds,
+so changes to published facts or visibility can take that long to propagate.
+Existing provider environment variables remain server-only and optional.
+Provider requests use a shared per-instance budget, concurrency cap,
+short timeouts, and cooldowns for throttling. Per-IP and per-instance rate
+limits are best-effort in-memory, not a distributed abuse-prevention service.
+Analytics uses fixed topic names, not raw questions or job descriptions; live
+analytics are subject to the configured Vercel plan. No production services
+are required for unit or emulator tests.
