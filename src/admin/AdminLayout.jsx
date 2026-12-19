@@ -3,7 +3,7 @@ import { Navigate, Outlet, NavLink, Link, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, FolderOpen, Code, Briefcase, GraduationCap,
   Award, Clock, FileText, MessageSquare, Settings, LogOut,
-  Menu, X, Sun, Moon, Search, History, Bell, ShieldCheck, FilePen
+  Menu, X, Sun, Moon, Search, History, Bell, ShieldCheck, FilePen, Bot
 } from 'lucide-react'
 import FullPageLoader from '../components/FullPageLoader'
 import { useAdminSession } from './hooks/useAdminSession'
@@ -27,6 +27,7 @@ const navItems = [
   { path: 'history', label: 'Content History', icon: History },
   { path: 'notifications', label: 'Notifications', icon: Bell },
   { path: 'security', label: 'Account Security', icon: ShieldCheck },
+  { path: 'assistant', label: 'Ask Charan AI', icon: Bot },
   { path: 'settings', label: 'Settings', icon: Settings },
 ]
 

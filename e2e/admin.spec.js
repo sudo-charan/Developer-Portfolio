@@ -106,3 +106,47 @@ test('admin drafts remain private, publish once, save history and restore conten
   await page.getByRole('textbox',{name:'Search admin content',exact:true}).fill(name)
   await expect(page.getByRole('link',{name:new RegExp(name)})).toBeVisible()
 })
+
+test('admin publishes reviewed AI facts; public fallback reads only published knowledge',async({page,browser},info)=>{
+  // This document is a singleton: run the write test once, not concurrently per device.
+  test.skip(info.project.name!=='desktop','Singleton assistant knowledge write test runs once; public assistant UI is tested on both viewports.')
+  const app=emulatorAdmin()
+  const auth=getAuth(app),db=getFirestore(app)
+  const email='assistant-admin@example.test',password='Emulator-only-password123!'
+  const user=await auth.getUserByEmail(email).catch(()=>auth.createUser({email,password}))
+  await auth.setCustomUserClaims(user.uid,{admin:true})
+  await page.goto('/admin/login')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(password)
+  await page.getByRole('button',{name:'Sign In'}).click()
+  await expect(page).toHaveURL(/\/admin\/dashboard/)
+  await page.goto('/admin/assistant')
+  await page.getByRole('button',{name:'Add FAQ'}).click()
+  const question='Which workflow method do you follow?'
+  const answer='Reviewed workflow evidence from the isolated test.'
+  await page.getByLabel('Question 1').fill(question)
+  await page.getByLabel('Answer 1').fill(answer)
+  await page.getByRole('button',{name:'Save private draft'}).click()
+  await expect(page.getByRole('status').filter({hasText:'Private knowledge draft saved'})).toBeVisible({timeout:15000})
+  expect((await db.doc('assistantKnowledge/draft').get()).data().faqs[0].answer).toBe(answer)
+  expect((await db.doc('assistantKnowledge/public').get()).exists).toBe(false)
+  await page.getByRole('checkbox',{name:/I reviewed these facts/}).check()
+  await page.getByRole('button',{name:'Publish approved knowledge'}).click()
+  await expect(page.getByRole('status').filter({hasText:'AI knowledge published'})).toBeVisible({timeout:15000})
+  expect((await db.doc('assistantKnowledge/public').get()).data().published).toBe(true)
+  const publicContext=await browser.newContext({baseURL:'http://127.0.0.1:4173'})
+  try{
+    const visitor=await publicContext.newPage()
+    await visitor.route('**/api/ask-charan',route=>route.abort())
+    await visitor.goto('/')
+    await visitor.getByRole('button',{name:'Open Ask Charan AI Assistant'}).click()
+    await visitor.getByRole('textbox',{name:'Ask Charan AI a question'}).fill(question)
+    await visitor.getByRole('button',{name:'Send message'}).click()
+    await expect(visitor.getByText(answer,{exact:true})).toBeVisible({timeout:15000})
+    await expect(visitor.getByText('Local portfolio fallback',{exact:true})).toBeVisible()
+  }finally{await publicContext.close()}
+  page.once('dialog',dialog=>dialog.accept())
+  await page.getByRole('button',{name:'Unpublish knowledge'}).click()
+  await expect(page.getByRole('status').filter({hasText:'Supplemental knowledge unpublished'})).toBeVisible({timeout:15000})
+  expect((await db.doc('assistantKnowledge/public').get()).exists).toBe(false)
+})

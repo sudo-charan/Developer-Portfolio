@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { readFile } from 'node:fs/promises'
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing'
-import { doc, setDoc, getDoc, serverTimestamp, deleteDoc } from '@firebase/firestore'
+import { doc, setDoc, getDoc, getDocs, collection, serverTimestamp, deleteDoc } from '@firebase/firestore'
 import { ref, uploadBytes, getBytes, deleteObject } from '@firebase/storage'
 
 const projectId = 'demo-portfolio-e2e'
@@ -37,6 +37,18 @@ try {
   await assertFails(getDoc(doc(anonymous.firestore(),'adminVersions','rule-version')))
   await assertFails(deleteDoc(doc(admin.firestore(),'adminVersions','rule-version')))
   await assertFails(setDoc(doc(admin.firestore(),'adminVersions','rule-version'),revision))
+  const knowledge={resumeSummary:'',resumeUrl:'',faqs:[{question:'Public question?',answer:'Reviewed fact'}],published:false,updatedAt:serverTimestamp()}
+  await assertSucceeds(setDoc(doc(admin.firestore(),'assistantKnowledge','draft'),knowledge))
+  await assertFails(getDoc(doc(anonymous.firestore(),'assistantKnowledge','draft')))
+  await assertFails(getDoc(doc(user.firestore(),'assistantKnowledge','draft')))
+  await assertFails(setDoc(doc(user.firestore(),'assistantKnowledge','public'),{...knowledge,published:true}))
+  await assertFails(setDoc(doc(admin.firestore(),'assistantKnowledge','public'),knowledge))
+  await assertSucceeds(setDoc(doc(admin.firestore(),'assistantKnowledge','public'),{...knowledge,published:true}))
+  await assertSucceeds(getDoc(doc(anonymous.firestore(),'assistantKnowledge','public')))
+  await assertFails(getDocs(collection(anonymous.firestore(),'assistantKnowledge')))
+  await assertFails(setDoc(doc(admin.firestore(),'assistantKnowledge','public'),{...knowledge,published:true,secret:'not allowed'}))
+  await assertSucceeds(deleteDoc(doc(admin.firestore(),'assistantKnowledge','public')))
+  await assertSucceeds(deleteDoc(doc(admin.firestore(),'assistantKnowledge','draft')))
   const file='portfolioMedia/test-resume.pdf'
   const bytes=new Uint8Array([37,80,68,70,45])
   await assertFails(uploadBytes(ref(anonymous.storage(),file),bytes,{contentType:'application/pdf'}))

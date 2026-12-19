@@ -164,6 +164,7 @@ export default function AdminDashboardIndex() {
     blogPosts: '/admin/blog',
     settings: '/admin/settings',
     contactMessages: '/admin/messages',
+    assistantKnowledge: '/admin/assistant',
   }
 
   if (loading) {
